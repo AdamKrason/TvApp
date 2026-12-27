@@ -1084,8 +1084,10 @@ html.np-backdrop .np-backdrop { opacity: 1; visibility: visible; transition: opa
   content: ""; position: absolute; top: 0; right: 0; bottom: 0; left: 0;
   background: linear-gradient(180deg, rgba(0, 0, 0, 0.4) 0%, rgba(0, 0, 0, 0) 45%);
 }
-.scene .sbg, .scene .fg { transition: opacity 1200ms ease-in-out; }
-html.np-backdrop .scene .sbg, html.np-backdrop .scene .fg { opacity: 0; }
+html.np-backdrop .scene .sbg, html.np-backdrop .scene .fg { opacity: 0; transition: opacity 1200ms ease-in-out; }
+html.np-backdrop .scene .svid { opacity: 0; }   /* a scene's own clip steps aside too */
+/* the video background and the aerial clips (and their screensaver clock) keep the screen: no cover over them */
+html.has-video .np-backdrop, html.aerial-mode .np-backdrop { display: none; }
 
 /* ================= the video background (Home settings, Look; home.video_url) =================
    app.js adds html.has-video once the clip really plays. It sits over the Classic photo and under

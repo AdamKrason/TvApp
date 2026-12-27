@@ -18,7 +18,7 @@ ok(/id="np-backdrop"[^>]*><div class="npbd"><\/div><div class="npbd"><\/div><\/d
 // the look: blurred, dimmed, crossfading, with the scene photos stepping aside and a darker top for the clock
 ok(/\.npbd \{[^}]*filter: blur\([^)]*\) brightness\(0\.[0-9]+\)/.test(css), "the cover is blurred and dimmed");
 ok(/\.npbd \{[^}]*transition: opacity 1200ms/.test(css) && /\.npbd\.on \{ opacity: 1; \}/.test(css), "the layers crossfade");
-ok(/html\.np-backdrop \.scene \.sbg, html\.np-backdrop \.scene \.fg \{ opacity: 0; \}/.test(css), "the scene photos fade out under it");
+ok(/html\.np-backdrop \.scene \.sbg, html\.np-backdrop \.scene \.fg \{ opacity: 0; transition: opacity 1200ms[^}]*\}/.test(css), "the scene photos fade out under it");
 ok(/\.np-backdrop::after[^}]*linear-gradient\(180deg, rgba\(0, 0, 0, 0\.[0-9]+\) 0%/.test(css), "the top is darker for the clock and date");
 ok(/html\.np-backdrop \.gclock \.fill/.test(css), "the glass clock gets a plain fill over the cover");
 
@@ -42,7 +42,7 @@ function world(over) {
   const loads = [];
   const ctx = Object.assign({
     NP_BACKDROP: true, LIGHTER: false, LOOP: false, OLED: false, music: null, npVisible: () => true,
-    NP_BD_HOLD_MS: 90000, npBdTimer: null, npBdIdle: false, npBdUrl: "", npBdShown: "", npBdFront: 0,
+    NP_BD_HOLD_MS: 90000, npBdTimer: null, npBdIdle: false, npBdUrl: "", npBdShown: "", npBdBad: "", npBdFront: 0,
     $: () => ({ children: layers }), cssUrl: (u) => "url(" + u + ")",
     setTimeout: (f, ms) => { timers.push({ f, ms }); return timers.length; }, clearTimeout: (id) => { if (id) timers[id - 1] = null; },
     document: { documentElement: { classList: { toggle: (c, v) => { if (v) classes.add(c); else classes.delete(c); } } } },
@@ -88,5 +88,26 @@ w = world({ music: song("bad.jpg") });
 w.ctx.npBackdrop(); w.loads[0].onerror();
 w.ctx.npBackdrop();
 ok(!w.classes.has("np-backdrop"), "a cover that will not load leaves the scene photo");
+ok(w.loads.length === 1, "a cover that failed is not asked for again in a loop");
+w.ctx.music = song("good.jpg");
+w.ctx.npBackdrop(); w.loaded(1);
+ok(w.classes.has("np-backdrop") && w.layers.some((l) => l.style.backgroundImage === "url(good.jpg)"), "the next song's cover still loads");
+w.ctx.music = null; w.ctx.npBackdrop();
+w.ctx.music = song("bad.jpg"); w.ctx.npBackdrop();
+ok(w.loads.length === 3, "after the music stops the failed cover is tried again");
+
+// a cover that fails while an older one shows takes the old one away
+w = world({ music: song("a.jpg") });
+w.ctx.npBackdrop(); w.loaded(0);
+w.ctx.music = song("bad.jpg"); w.ctx.npBackdrop(); w.loads[1].onerror();
+ok(!w.classes.has("np-backdrop"), "the old cover does not linger under a song whose cover failed");
+
+// aerial and video backgrounds keep the screen, a scene's own clip steps aside, the transition is scoped
+ok(/html\.has-video \.np-backdrop, html\.aerial-mode \.np-backdrop \{ display: none; \}/.test(css), "no cover over the video or aerial backgrounds (and the saver's clock)");
+ok(/html\.np-backdrop \.scene \.svid \{ opacity: 0; \}/.test(css), "a scene's own clip fades out under the cover");
+ok(!/^\.scene \.sbg, \.scene \.fg \{ transition/m.test(css), "the photo transition is only under html.np-backdrop");
+
+// Lighter home switched on takes the blur away at once
+ok(/function setLighter\(on\) \{[^}]*npBackdrop\(\)/.test(app), "setLighter re-reads the backdrop");
 
 console.log(n + " passed");

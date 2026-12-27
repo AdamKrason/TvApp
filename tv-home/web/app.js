@@ -1183,7 +1183,6 @@
     if (!SHELF_FOLLOW) followPkg = null;
     // the song's cover behind the home: Home settings win over home.np_backdrop; on unless switched off
     NP_BACKDROP = typeof ST.np_backdrop === "boolean" ? ST.np_backdrop : HOME.np_backdrop !== false;
-    npBackdrop();
     // the full screen music view is off until it is switched on in Home settings or home.ambient_music
     AMBIENT_MUSIC = typeof ST.ambient_music === "boolean" ? ST.ambient_music : HOME.ambient_music === true;
     // Home settings win over home.keep_watching_style; "card" (the wide glass cards) unless "poster"
@@ -3751,7 +3750,7 @@
   // The Now playing backdrop (home.np_backdrop): the playing song's cover, blurred and dimmed, behind the home in place of
   // the scene photo. Only the album cover is known (music.art); no artist picture reaches the home. A paused song keeps it
   // for NP_BD_HOLD_MS, then the scenes come back; the next song that plays brings it back.
-  var NP_BACKDROP = true, NP_BD_HOLD_MS = 90000, npBdTimer = null, npBdIdle = false, npBdUrl = "", npBdShown = "", npBdFront = 0;
+  var NP_BACKDROP = true, NP_BD_HOLD_MS = 90000, npBdTimer = null, npBdIdle = false, npBdUrl = "", npBdShown = "", npBdBad = "", npBdFront = 0;
   function npBackdrop() {
     var wrap = $("np-backdrop");
     if (!wrap) return;
@@ -3760,8 +3759,8 @@
     if (art && music.state === "playing") { clearTimeout(npBdTimer); npBdTimer = null; npBdIdle = false; }
     else if (art && !npBdIdle) {
       if (!npBdTimer) npBdTimer = setTimeout(function () { npBdTimer = null; npBdIdle = true; npBackdrop(); }, NP_BD_HOLD_MS);
-    } else if (!art) { clearTimeout(npBdTimer); npBdTimer = null; npBdIdle = false; }
-    if (npBdIdle) art = "";
+    } else if (!art) { clearTimeout(npBdTimer); npBdTimer = null; npBdIdle = false; npBdBad = ""; }   // no cover: a failed one may be tried again
+    if (npBdIdle || art === npBdBad) art = "";
     if (art && art !== npBdUrl) {
       npBdUrl = art;
       var img = new Image();
@@ -3775,7 +3774,7 @@
         npBdShown = art;
         npBackdrop();
       };
-      img.onerror = function () { if (npBdUrl === art) npBdShown = ""; };
+      img.onerror = function () { if (npBdUrl !== art) return; npBdUrl = ""; npBdShown = ""; npBdBad = art; npBackdrop(); };
       img.src = art;
     }
     document.documentElement.classList.toggle("np-backdrop", !!art && npBdShown === art);
@@ -8989,7 +8988,7 @@
   var SECS_STEPS = [10, 15, 20, 30, 45, 60, 120];
   function setLighter(on) {
     LIGHTER = on; ST.lighter = LIGHTER; saveSettings();
-    document.documentElement.classList.toggle("lighter", LIGHTER); if (LOOP) loopLighter(); ambientSync(); movingTiles(); renderShelf(); paintFocus();
+    document.documentElement.classList.toggle("lighter", LIGHTER); if (LOOP) loopLighter(); npBackdrop(); ambientSync(); movingTiles(); renderShelf(); paintFocus();
   }
   // a Look row Lighter home holds off (g23, a MiTV 5X: the switch did nothing and said nothing): it says
   // "Off while Lighter home is on", and OK asks "Turn off Lighter home?"; a second OK turns Lighter home off
