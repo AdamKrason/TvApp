@@ -1,0 +1,153 @@
+// Departures card (home.departures): the next buses, trams, metros and trains at one or more stops, small and
+// see-through in the top right corner of the home. The times come from Entur's open journey planner
+// (https://developer.entur.org, NLOD licence), which covers Ruter and the rest of Norway, with no key; Entur only
+// asks for a client name header. The TV asks it directly, so no computer is needed.
+// Display only: the answer is turned into plain strings and drawn with textContent. Nothing in it is run,
+// parsed as HTML or followed as a link. Off unless home.departures lists at least one stop.
+(function (root) {
+  var API = "https://api.entur.io/journey-planner/v3/graphql";
+  var CLIENT = "adamkrason-tvapp";
+  var ID_RE = /^NSR:(StopPlace|Quay):\d{1,9}$/;
+  var EVERY_S = 30, TICK_S = 10;   // ask every 30 s, and tick the minutes down every 10 s
+
+  // The user's config -> a clean list of stops, or [] when there is nothing usable.
+  function cleanStops(cfg) {
+    var list = cfg && Array.isArray(cfg.stops) ? cfg.stops : [];
+    var out = [];
+    for (var i = 0; i < list.length && out.length < 4; i++) {
+      var s = list[i];
+      if (!s || typeof s.id !== "string" || !ID_RE.test(s.id)) continue;
+      var lim = s.limit;
+      var lines = Array.isArray(s.lines) ? s.lines.filter(function (l) { return typeof l === "string" && l.length > 0 && l.length <= 8; }) : [];
+      out.push({ id: s.id, name: typeof s.name === "string" ? s.name.trim().slice(0, 40) : "",
+        limit: typeof lim === "number" && lim % 1 === 0 && lim >= 1 && lim <= 8 ? lim : 4, lines: lines });
+    }
+    return out;
+  }
+
+  // One request for every stop, each under its own alias (s0, s1, ...).
+  function query(stops) {
+    var parts = stops.map(function (s, i) {
+      var n = Math.min(40, s.limit * 6);   // room to drop the lines that are filtered out
+      return "s" + i + ': stopPlace(id:"' + s.id + '"){ name estimatedCalls(numberOfDepartures:' + n + ', timeRange:7200){ ' +
+        "expectedDepartureTime realtime cancellation destinationDisplay{frontText} " +
+        "serviceJourney{ journeyPattern{ line{ publicCode transportMode } } } } }";
+    });
+    return JSON.stringify({ query: "{ " + parts.join(" ") + " }" });
+  }
+
+  // "4 min", or the clock time once it is more than half an hour away. "" for one that left over a minute ago.
+  function when(iso, now, h12) {
+    var t = Date.parse(iso);
+    if (!isFinite(t)) return "";
+    var m = Math.floor((t - now) / 60000);
+    if (m < -1) return "";
+    if (m < 1) return "nå";
+    if (m <= 30) return m + " min";
+    var d = new Date(t), h = d.getHours(), mi = (d.getMinutes() < 10 ? "0" : "") + d.getMinutes();
+    if (h12) return ((h % 12) || 12) + ":" + mi + (h < 12 ? " am" : " pm");
+    return (h < 10 ? "0" : "") + h + ":" + mi;
+  }
+
+  // Entur's answer + the clean stops -> [{ name, rows: [{ line, mode, dest, when, live }] }]
+  function build(data, stops, now, h12) {
+    var out = [];
+    for (var i = 0; i < stops.length; i++) {
+      var sp = data && data["s" + i];
+      if (!sp || !Array.isArray(sp.estimatedCalls)) continue;
+      var rows = [];
+      for (var k = 0; k < sp.estimatedCalls.length && rows.length < stops[i].limit; k++) {
+        var c = sp.estimatedCalls[k];
+        if (!c || c.cancellation) continue;
+        var line = c.serviceJourney && c.serviceJourney.journeyPattern && c.serviceJourney.journeyPattern.line || {};
+        var code = typeof line.publicCode === "string" ? line.publicCode : "";
+        if (stops[i].lines.length && stops[i].lines.indexOf(code) < 0) continue;
+        var w = when(c.expectedDepartureTime, now, h12);
+        if (!w) continue;
+        rows.push({ line: code, mode: typeof line.transportMode === "string" ? line.transportMode : "",
+          dest: c.destinationDisplay && typeof c.destinationDisplay.frontText === "string" ? c.destinationDisplay.frontText.slice(0, 28) : "",
+          when: w, live: c.realtime === true });
+      }
+      out.push({ name: stops[i].name || (typeof sp.name === "string" ? sp.name : ""), rows: rows });
+    }
+    return out;
+  }
+
+  var api = { cleanStops: cleanStops, query: query, when: when, build: build, API: API, CLIENT: CLIENT };
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+  root.Departures = api;
+  if (typeof document === "undefined") return;
+
+  // ---- on the TV ----
+  var box = null, timer = null, stops = [], last = null, lastAt = 0, h12 = false, gen = 0;
+  var STALE_MS = 5 * 60000;   // no answer for this long: hide the card rather than show old minutes
+  function css() {
+    if (document.getElementById("departures-css")) return;
+    var st = document.createElement("style");
+    st.id = "departures-css";
+    st.textContent =
+      "#departures{position:fixed;top:2.2vh;right:2vw;z-index:5;max-width:24vw;padding:.9vh 1.1vw;border-radius:1vh;" +
+      "background:rgba(0,0,0,.28);color:rgba(255,255,255,.88);font:500 1.5vh/1.5 system-ui,sans-serif;pointer-events:none;" +
+      "text-shadow:0 1px 3px rgba(0,0,0,.6)}#departures[hidden]{display:none}" +
+      "#departures .dp-h{font-weight:700;opacity:.7;letter-spacing:.04em;margin-top:.6vh;text-transform:uppercase;font-size:1.25vh}" +
+      "#departures .dp-h:first-child{margin-top:0}" +
+      "#departures .dp-r{display:flex;gap:.7vw;white-space:nowrap}#departures .dp-l{min-width:2.4vw;font-weight:700}" +
+      "#departures .dp-d{flex:1;overflow:hidden;text-overflow:ellipsis}#departures .dp-w{min-width:4.2vw;text-align:right}" +
+      "#departures .dp-live{color:#9be8a6}";
+    document.head.appendChild(st);
+  }
+  function draw(groups) {
+    if (!box) {
+      box = document.createElement("div");
+      box.id = "departures";
+      box.setAttribute("aria-hidden", "true");
+      document.body.appendChild(box);
+    }
+    while (box.firstChild) box.removeChild(box.firstChild);
+    var any = false;
+    groups.forEach(function (g) {
+      if (!g.rows.length) return;
+      any = true;
+      var h = document.createElement("div"); h.className = "dp-h"; h.textContent = g.name; box.appendChild(h);
+      g.rows.forEach(function (r) {
+        var row = document.createElement("div"); row.className = "dp-r";
+        var l = document.createElement("span"); l.className = "dp-l"; l.textContent = r.line;
+        var d = document.createElement("span"); d.className = "dp-d"; d.textContent = r.dest;
+        var w = document.createElement("span"); w.className = "dp-w" + (r.live ? " dp-live" : ""); w.textContent = r.when;
+        row.appendChild(l); row.appendChild(d); row.appendChild(w); box.appendChild(row);
+      });
+    });
+    box.hidden = !any;
+  }
+  function refresh() {
+    if (!stops.length || document.hidden || !root.fetch) return;
+    var mine = gen;
+    root.fetch(API, { method: "POST", credentials: "omit", cache: "no-store",
+      headers: { "Content-Type": "application/json", "ET-Client-Name": CLIENT }, body: query(stops) })
+      .then(function (r) { return r.ok ? r.text() : null; })
+      .then(function (s) {
+        var j = null;
+        try { j = s == null || s.length > 524288 ? null : JSON.parse(s); } catch (e) { j = null; }
+        if (mine !== gen) return;   // the stops changed while this was on its way
+        if (j && j.data) { last = j.data; lastAt = Date.now(); draw(build(last, stops, Date.now(), h12)); }   // nothing usable: keep what is showing for now
+      }, function () {});
+  }
+  // The minutes tick down between asks, from the last answer.
+  function tick() {
+    if (!last || !box || document.hidden) return;
+    if (Date.now() - lastAt > STALE_MS) { last = null; box.hidden = true; return; }
+    draw(build(last, stops, Date.now(), h12));
+  }
+
+  api.start = function (cfg, opts) {
+    clearInterval(timer); timer = null;
+    gen++; last = null; h12 = !!(opts && opts.clock24 === false);
+    stops = cleanStops(cfg);
+    if (!stops.length) { if (box) box.hidden = true; return; }
+    css();
+    refresh();
+    var n = 0, per = EVERY_S / TICK_S;
+    timer = setInterval(function () { n++; tick(); if (n % per === 0) refresh(); }, TICK_S * 1000);
+  };
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) refresh(); });
+})(typeof window !== "undefined" ? window : globalThis);

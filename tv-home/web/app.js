@@ -1240,7 +1240,8 @@
     if (!SCENES.length) SCENES = [SCENE_LIB[0]];
     SCENE_MS = Math.max(5, parseInt(ST.scene_seconds || HOME.scene_seconds, 10) || 20) * 1000;
     SUN_SYNC = typeof ST.sun_sync === "boolean" ? ST.sun_sync : !!HOME.sun_sync;
-    SCENE_SHUFFLE = !SUN_SYNC && HOME.scene_shuffle === true;   // one random scene per start and per return from an app, no timed rotation
+    SCENE_SHUFFLE = !SUN_SYNC && HOME.scene_shuffle === true;
+    if (window.Departures) window.Departures.start(HOME.departures, { clock24: CLOCK24 });   // next buses and trains, top right (departures.js)   // one random scene per start and per return from an app, no timed rotation
     var people = CFG.people || [{ id: "person1", name: "Person 1" }, { id: "person2", name: "Person 2" }];
     // people added, renamed or removed in Home settings with no bridge to keep them
     var lst = kept("tvhome.people.list");

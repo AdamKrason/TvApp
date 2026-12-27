@@ -448,6 +448,29 @@ def loop_version(folder, variants):
 ICON_SETS = ("builtin", "line", "solid", "duotone", "tile", "glass", "playful", "mac")   # builtin and mac are drawn by app.js
 
 
+def _departure_stops(d):
+    """home.departures.stops: Entur stops (NSR:StopPlace:123 or NSR:Quay:123), at most four, each with an optional
+    name, a limit of 1 to 8 rows and a list of line numbers to keep. Anything else is dropped."""
+    raw = d.get("stops") if isinstance(d, dict) and isinstance(d.get("stops"), list) else []
+    out = []
+    for s in raw:
+        if not isinstance(s, dict) or not isinstance(s.get("id"), str) or not re.fullmatch(r"NSR:(StopPlace|Quay):\d{1,9}", s["id"]):
+            continue
+        stop = {"id": s["id"]}
+        if isinstance(s.get("name"), str) and s["name"].strip():
+            stop["name"] = s["name"].strip()[:40]
+        if isinstance(s.get("limit"), int) and not isinstance(s["limit"], bool) and 1 <= s["limit"] <= 8:
+            stop["limit"] = s["limit"]
+        if isinstance(s.get("lines"), list):
+            lines = [l for l in s["lines"] if isinstance(l, str) and 0 < len(l) <= 8]
+            if lines:
+                stop["lines"] = lines
+        out.append(stop)
+        if len(out) == 4:
+            break
+    return out
+
+
 def _home(h):
     h = h if isinstance(h, dict) else {}
     mine = _my_scenes(h.get("my_scenes"))
@@ -499,6 +522,9 @@ def _home(h):
     # the focused tile's slow sway (#52): on, or off for a TV that flickers
     if isinstance(h.get("keep_photo"), bool):
         out["keep_photo"] = h["keep_photo"]
+    stops = _departure_stops(h.get("departures"))
+    if stops:   # the next buses and trains from Entur at these stops, small in the top right corner
+        out["departures"] = {"stops": stops}
     if isinstance(h.get("scene_shuffle"), bool):   # one random Night scene per start and per return from an app, no timed rotation
         out["scene_shuffle"] = h["scene_shuffle"]
     if isinstance(h.get("moving_tiles"), bool):
