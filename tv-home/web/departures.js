@@ -52,7 +52,7 @@
     });
     if (trip) {
       var pt = function (p) { return "{coordinates:{latitude:" + p.lat + ",longitude:" + p.lon + "}}"; };   // numbers only, checked above
-      parts.push("t0: trip(from:" + pt(trip.from) + ", to:" + pt(trip.to) + ", numTripPatterns:1){ tripPatterns{ expectedStartTime expectedEndTime duration } }");
+      parts.push("t0: trip(from:" + pt(trip.from) + ", to:" + pt(trip.to) + ", numTripPatterns:1){ tripPatterns{ expectedStartTime expectedEndTime duration legs{ mode duration line{ publicCode } } } }");
     }
     return JSON.stringify({ query: "{ " + parts.join(" ") + " }" });
   }
@@ -98,6 +98,8 @@
   }
 
   // The journey: { label, mins, start, end } for the next trip, or null. Times come out as clock strings.
+  var ICON = { foot: "\uD83D\uDEB6", bus: "\uD83D\uDE8C", coach: "\uD83D\uDE8C", rail: "\uD83D\uDE86", metro: "\uD83D\uDE87",
+    tram: "\uD83D\uDE8B", water: "\u26F4", air: "\u2708" };
   function buildTrip(data, trip, now, h12) {
     var p = data && data.t0 && Array.isArray(data.t0.tripPatterns) ? data.t0.tripPatterns[0] : null;
     if (!trip || !p || typeof p.duration !== "number" || !(p.duration > 0)) return null;
@@ -107,7 +109,15 @@
       var d = new Date(t), h = d.getHours(), mi = (d.getMinutes() < 10 ? "0" : "") + d.getMinutes();
       return h12 ? ((h % 12) || 12) + ":" + mi + (h < 12 ? "am" : "pm") : (h < 10 ? "0" : "") + h + ":" + mi;
     };
-    return { label: trip.to.name || "", mins: Math.round(p.duration / 60), start: hm(s), end: hm(e) };
+    var legs = [];
+    (Array.isArray(p.legs) ? p.legs : []).slice(0, 8).forEach(function (l) {
+      if (!l || typeof l.mode !== "string") return;
+      var m = Math.round((typeof l.duration === "number" ? l.duration : 0) / 60);
+      var code = l.line && typeof l.line.publicCode === "string" ? l.line.publicCode.slice(0, 6) : "";
+      if (l.mode === "foot" && m < 1) return;   // a few steps between platforms
+      legs.push({ mode: l.mode, code: code, mins: m });
+    });
+    return { legs: legs, label: trip.to.name || "", mins: Math.round(p.duration / 60), start: hm(s), end: hm(e) };
   }
 
   var api = { cleanTrip: cleanTrip, buildTrip: buildTrip, cleanStops: cleanStops, query: query, when: when, build: build, API: API, CLIENT: CLIENT };
@@ -125,7 +135,7 @@
     var st = document.createElement("style");
     st.id = "departures-css";
     st.textContent =
-      "#departures{position:fixed;top:28vh;right:2vw;z-index:5;max-width:24vw;padding:.9vh 1.1vw;border-radius:1vh;" +
+      "#departures{position:fixed;top:28vh;right:4.1vw;z-index:5;max-width:24vw;padding:.9vh 1.1vw;border-radius:1vh;" +
       "background:none;color:rgba(255,255,255,.92);font:500 1.5vh/1.5 system-ui,sans-serif;pointer-events:none;" +
       "text-shadow:0 0 4px rgba(0,0,0,.85),0 1px 3px rgba(0,0,0,.8)}#departures[hidden]{display:none}" +
       "#departures .dp-h{font-weight:700;opacity:.7;letter-spacing:.04em;margin-top:.6vh;text-transform:uppercase;font-size:1.25vh}" +
@@ -134,6 +144,7 @@
       "#departures .dp-d{flex:1;overflow:hidden;text-overflow:ellipsis}#departures .dp-w{min-width:4.2vw;text-align:right}" +
       "#departures .dp-live{color:#9be8a6}" +
       "#departures .dp-t{margin-top:.9vh;padding-top:.7vh;border-top:1px solid rgba(255,255,255,.25);display:flex;gap:.7vw;white-space:nowrap}" +
+      "#departures .dp-legs{display:flex;flex-wrap:wrap;gap:.5vw;align-items:center;margin-top:.5vh;font-weight:700}#departures .dp-a{opacity:.6}" +
       "#departures .dp-t b{font-weight:700}#departures .dp-t span:first-child{flex:1;overflow:hidden;text-overflow:ellipsis}";
     document.head.appendChild(st);
   }
@@ -164,7 +175,17 @@
       var a = document.createElement("span"); a.textContent = "→ " + tr.label;
       var b = document.createElement("b"); b.textContent = tr.mins + " min";
       var c = document.createElement("span"); c.textContent = tr.start + "–" + tr.end;
-      t.appendChild(a); t.appendChild(b); t.appendChild(c); box.appendChild(t);
+      t.appendChild(a); t.appendChild(b); t.appendChild(c);
+      if (tr.legs && tr.legs.length) {   // the way: walk, bus 79, train L2 ...
+        var wrap = document.createElement("div"); wrap.className = "dp-legs";
+        tr.legs.forEach(function (l, i) {
+          if (i) { var arrow = document.createElement("span"); arrow.className = "dp-a"; arrow.textContent = "\u203A"; wrap.appendChild(arrow); }
+          var s = document.createElement("span"); s.className = "dp-leg";
+          s.textContent = (ICON[l.mode] || "\u2022") + (l.mode === "foot" ? " " + l.mins + " min" : " " + l.code);
+          wrap.appendChild(s);
+        });
+        box.appendChild(t); box.appendChild(wrap);
+      } else box.appendChild(t);
     }
     box.hidden = !any;
   }

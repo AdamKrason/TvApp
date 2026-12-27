@@ -46,7 +46,9 @@ assert.strictEqual(T.to.name, "B");
 assert.strictEqual(D.cleanTrip({ trip: { from: { lat: 99, lon: 10 }, to: { lat: 1, lon: 1 } } }), null);
 assert.ok(JSON.parse(D.query([], T)).query.includes("t0: trip(from:{coordinates:{latitude:59.8,longitude:10.7}}"));
 const tp = { t0: { tripPatterns: [{ expectedStartTime: at(10), expectedEndTime: at(52), duration: 2520 }] } };
+tp.t0.tripPatterns[0].legs = [{ mode: "foot", duration: 240, line: null }, { mode: "bus", duration: 600, line: { publicCode: "79" } }, { mode: "foot", duration: 10, line: null }];
 const bt = D.buildTrip(tp, T, now, false);
+assert.deepStrictEqual(bt.legs, [{ mode: "foot", code: "", mins: 4 }, { mode: "bus", code: "79", mins: 10 }]);   // the 10 second walk is dropped
 assert.ok(bt.mins === 42 && bt.label === "B" && /^\d\d:\d\d$/.test(bt.start));
 assert.strictEqual(D.buildTrip({}, T, now, false), null);
 console.log("departures ok");
