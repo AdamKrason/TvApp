@@ -497,6 +497,19 @@ def _departure_stops(d):
     return out
 
 
+def _outlook(o):
+    """home.outlook: true, or {"hours": 0-6 (slots, three hours apart), "days": 0-5}. None when off."""
+    if o is True:
+        return {"hours": 4, "days": 3}
+    if not isinstance(o, dict) or o.get("enabled") is False:
+        return None
+    out = {}
+    for key, default, top in (("hours", 4, 6), ("days", 3, 5)):
+        v = o.get(key)
+        out[key] = v if isinstance(v, int) and not isinstance(v, bool) and 0 <= v <= top else default
+    return out
+
+
 def _home(h):
     h = h if isinstance(h, dict) else {}
     mine = _my_scenes(h.get("my_scenes"))
@@ -554,6 +567,9 @@ def _home(h):
         out["departures"] = {"stops": stops}
         if trip:
             out["departures"]["trip"] = trip
+    outlook = _outlook(h.get("outlook"))
+    if outlook:   # sunrise, sunset, day length and the forecast, small at the top left (Open-Meteo, for the weather place)
+        out["outlook"] = outlook
     if isinstance(h.get("scene_shuffle"), bool):   # one random Night scene per start and per return from an app, no timed rotation
         out["scene_shuffle"] = h["scene_shuffle"]
     if isinstance(h.get("moving_tiles"), bool):

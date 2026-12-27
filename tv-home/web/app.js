@@ -1244,6 +1244,8 @@
     // one random scene per start and per return from an app, no timed rotation
     // next buses and trains, top right (departures.js): only on the Night look, and not while something covers the home
     if (window.Departures) window.Departures.start(HOME.departures, { clock24: CLOCK24, shown: function () { return NIGHT && !OLED && !LOOP && !covered(); } });
+    // sunrise, sunset and the forecast, top left (outlook.js), under the same rule
+    if (window.Outlook) window.Outlook.start(HOME.outlook, { clock24: CLOCK24, place: function () { return WXCFG; }, shown: function () { return NIGHT && !OLED && !LOOP && !covered(); } });
     var people = CFG.people || [{ id: "person1", name: "Person 1" }, { id: "person2", name: "Person 2" }];
     // people added, renamed or removed in Home settings with no bridge to keep them
     var lst = kept("tvhome.people.list");
@@ -8202,7 +8204,7 @@
     var rows = L ? L.langs.map(function (l) {
       return { kind: "choice", key: "lang:" + l.id, label: l.name, lang: l.locale, checked: L.lang() === l.id, act: function () {
         ST.lang = l.id; L.set(l.id); saveSettings(); staticText();
-        if (CLOCK24 !== clock24()) { CLOCK24 = !CLOCK24; if (window.Departures) window.Departures.setClock24(CLOCK24); glassShown = ""; clock(); if (SHAB_ON) refreshShabbat(); }
+        if (CLOCK24 !== clock24()) { CLOCK24 = !CLOCK24; if (window.Departures) window.Departures.setClock24(CLOCK24); if (window.Outlook) window.Outlook.setClock24(CLOCK24); glassShown = ""; clock(); if (SHAB_ON) refreshShabbat(); }
       } };
     }) : [];
     if (inboxCan()) rows.unshift(inboxRow("top-inbox-now"));   // a linked TV: Get my new design, at the top
@@ -9003,7 +9005,7 @@
       ST.scene_seconds = n; SCENE_MS = n * 1000; saveSettings();
     } });
     rows.push({ kind: "cycle", key: "clock", label: t("clock"), value: CLOCK24 ? t("clock_24") : t("clock_12"), act: function () {
-      CLOCK24 = !CLOCK24; if (window.Departures) window.Departures.setClock24(CLOCK24); ST.clock = CLOCK24 ? "24h" : "12h"; saveSettings(); glassShown = ""; clock(); if (SHAB_ON) refreshShabbat();
+      CLOCK24 = !CLOCK24; if (window.Departures) window.Departures.setClock24(CLOCK24); if (window.Outlook) window.Outlook.setClock24(CLOCK24); ST.clock = CLOCK24 ? "24h" : "12h"; saveSettings(); glassShown = ""; clock(); if (SHAB_ON) refreshShabbat();
     } });
     // g17: the clock on or off (a design picks its own, so the row is not there with one on)
     if (!(typeof CouchDesign !== "undefined" && CouchDesign.on())) rows.push({ kind: "toggle", key: "show-clock", label: t("show_clock"),
