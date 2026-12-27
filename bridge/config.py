@@ -498,13 +498,13 @@ def _departure_stops(d):
 
 
 def _outlook(o):
-    """home.outlook: true, or {"hours": 0-6 (slots, three hours apart), "days": 0-5}. None when off."""
+    """home.outlook: true, or {"hours": 0-4 (of 9, 12, 15 and 18), "days": 0-5}. None when off."""
     if o is True:
-        return {"hours": 4, "days": 3}
+        return {"hours": 4, "days": 0}
     if not isinstance(o, dict) or o.get("enabled") is False:
         return None
     out = {}
-    for key, default, top in (("hours", 4, 6), ("days", 3, 5)):
+    for key, default, top in (("hours", 4, 4), ("days", 0, 5)):
         v = o.get(key)
         out[key] = v if isinstance(v, int) and not isinstance(v, bool) and 0 <= v <= top else default
     return out

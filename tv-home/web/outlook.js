@@ -1,5 +1,4 @@
-// Outlook card (home.outlook): sunrise, sunset and day length, the weather every three hours for the next
-// few slots, and the next few days, on a small dark card at the top left of the home. The numbers come from
+// Outlook card (home.outlook): sunrise, sunset and day length, the weather at 9, 12, 15 and 18 (the next ones to come), and optionally the next few days, on a small dark card at the top left of the home. The numbers come from
 // Open-Meteo (open-meteo.com, no key), for the place in the weather settings. The TV asks it directly.
 // Display only: the answer is turned into plain strings and drawn with textContent. Off unless home.outlook is set.
 (function (root) {
@@ -11,6 +10,7 @@
     63: "\uD83C\uDF27", 65: "\uD83C\uDF27", 66: "\uD83C\uDF27", 67: "\uD83C\uDF27", 71: "\uD83C\uDF28", 73: "\uD83C\uDF28",
     75: "\u2744\uFE0F", 77: "\uD83C\uDF28", 80: "\uD83C\uDF26", 81: "\uD83C\uDF27", 82: "\uD83C\uDF27", 85: "\uD83C\uDF28",
     86: "\uD83C\uDF28", 95: "\u26C8", 96: "\u26C8", 99: "\u26C8" };
+  var SLOTS = [9, 12, 15, 18];   // the hours of the day the card shows
   var MOON = "\uD83C\uDF19";
 
   // home.outlook -> { hours, days } or null. true means the defaults (four slots, three days).
@@ -18,7 +18,7 @@
     if (cfg === true) cfg = {};
     if (!cfg || typeof cfg !== "object" || cfg.enabled === false) return null;
     var n = function (v, def, max) { return typeof v === "number" && v % 1 === 0 && v >= 0 && v <= max ? v : def; };
-    return { hours: n(cfg.hours, 4, 6), days: n(cfg.days, 3, 5) };
+    return { hours: n(cfg.hours, 4, 4), days: n(cfg.days, 0, 5) };
   }
 
   // The place from the weather settings -> a clean { lat, lon, tz } or null.
@@ -70,8 +70,13 @@
     }
     var hi = H.time.indexOf(nowHour);
     if (hi >= 0) {
-      for (var s = 1; s <= cfg.hours && hi + 3 * s < H.time.length; s++) {
-        var j = hi + 3 * s;
+      // the next 9, 12, 15 and 18 o'clock: today's while they are still ahead, tomorrow's after
+      var base = hi - +nowHour.slice(11, 13), idx = [];
+      SLOTS.forEach(function (h) { idx.push(base + h < hi ? base + h + 24 : base + h); });
+      idx.sort(function (a, b) { return a - b; });
+      for (var s = 0; s < cfg.hours && s < idx.length; s++) {
+        var j = idx[s];
+        if (j >= H.time.length) break;
         out.hours.push({ at: hm(H.time[j], h12).replace(":00", ""), icon: icon(at(H.weather_code, j), at(H.is_day, j)), temp: deg(at(H.temperature_2m, j)) });
       }
     }
@@ -104,7 +109,7 @@
     var st = document.createElement("style");
     st.id = "outlook-css";
     st.textContent =
-      "#outlook{position:fixed;top:14vh;left:4.1vw;z-index:5;max-width:30vw;padding:.9vh 1.1vw;border-radius:1vh;" +
+      "#outlook{position:fixed;top:2.5vh;left:2vw;z-index:5;max-width:30vw;padding:.9vh 1.1vw;border-radius:1vh;" +
       "background:rgba(0,0,0,.45);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);color:rgba(255,255,255,.92);font:500 1.5vh/1.5 system-ui,sans-serif;pointer-events:none;" +
       "text-shadow:0 0 3px #000,0 0 6px rgba(0,0,0,.9),0 1px 2px #000}#outlook[hidden]{display:none}" +
       "#outlook .ol-sun{white-space:pre}#outlook .ol-dim{opacity:.7}" +

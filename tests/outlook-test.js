@@ -2,9 +2,9 @@
 const assert = require("assert");
 const O = require("../tv-home/web/outlook.js");
 
-assert.deepStrictEqual(O.cleanCfg(true), { hours: 4, days: 3 });
+assert.deepStrictEqual(O.cleanCfg(true), { hours: 4, days: 0 });
 assert.deepStrictEqual(O.cleanCfg({ hours: 2, days: 0 }), { hours: 2, days: 0 });
-assert.deepStrictEqual(O.cleanCfg({ hours: 99, days: "x" }), { hours: 4, days: 3 });
+assert.deepStrictEqual(O.cleanCfg({ hours: 99, days: "x" }), { hours: 4, days: 0 });
 assert.strictEqual(O.cleanCfg({ enabled: false }), null);
 assert.strictEqual(O.cleanCfg(undefined), null);
 
@@ -33,9 +33,13 @@ const data = {
 const m = O.build(data, { hours: 4, days: 3 }, "2026-12-27T20:00", false);
 assert.deepStrictEqual(m.sun, { rise: "09:17", set: "15:12", len: "5 h 55 min", delta: "+2 min" });
 assert.strictEqual(m.hours.length, 4);
-assert.strictEqual(m.hours[0].at, "23");   // 20 + 3 hours
-assert.strictEqual(m.hours[1].at, "02");   // next day, and the moon for the night hours
-assert.strictEqual(m.hours[1].icon, "\uD83C\uDF19");
+assert.deepStrictEqual(m.hours.map((x) => x.at), ["09", "12", "15", "18"]);   // all tomorrow's, at 20:00
+assert.strictEqual(m.hours[0].icon, "\u2600\uFE0F");   // daylight at 9
+assert.strictEqual(m.hours[3].icon, "\uD83C\uDF19");   // the moon after dark at 18
+assert.deepStrictEqual(O.build(data, { hours: 4, days: 0 }, "2026-12-27T10:00", false).hours.map((x) => x.at), ["12", "15", "18", "09"]);
+assert.strictEqual(O.build(data, { hours: 4, days: 0 }, "2026-12-27T20:00", true).hours[0].at, "9 am");
+assert.strictEqual(O.build(data, { hours: 2, days: 0 }, "2026-12-27T20:00", false).hours.length, 2);
+assert.strictEqual(O.build(data, { hours: 4, days: 0 }, "2026-12-27T20:00", false).days.length, 0);
 assert.strictEqual(m.days[0].icon, "\uD83C\uDF28");   // code 71, snow
 assert.deepStrictEqual(m.days.map((x) => x.day), ["Mon", "Tue", "Wed"]);
 assert.strictEqual(m.days[0].hi, "-1\u00B0");
