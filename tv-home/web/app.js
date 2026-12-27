@@ -1935,6 +1935,13 @@
   }
   // Back at the front from an app: with home.scene_shuffle, show another scene, under the same guards as the timed change.
   function shuffleOnResume() {
+    if (SUN_SYNC && HOME.scene_shuffle === true && NIGHT && !LOOP && zone !== "settings" && !designBackground()) {
+      // sun_sync with scene_shuffle: a new random pick from this time of day's pool on each Home or resume
+      sunPick = Math.floor(Math.random() * 1000000);
+      sunPickPhase = sunPhase();
+      applySunSync();
+      return;
+    }
     if (!SCENE_SHUFFLE || !NIGHT || LOOP || SCENES.length < 2 || zone === "settings" || designBackground()) return;
     if (document.documentElement.classList.contains("aerial-mode")) return;
     showScene(randomSceneFrom(scene));
@@ -3295,11 +3302,17 @@
   // Follow the sun with own scenes: the built-in scene for this time of day plus every own scene tagged
   // with it (and not switched off) take turns, one every home.sun_rotate_minutes (25 by default). With no
   // tagged scene this is the built-in pick alone, as it always was.
+  var sunPick = null, sunPickPhase = "";
   function sunTargetScene() {
     var base = sunTargetBuiltIn();
     var ph = sunPhase();
     var pool = [base].concat(SCENES.filter(function (sc) { return sc.mine && sc.when === ph; }).map(function (sc) { return sc.id; }));
     if (pool.length < 2) return base;
+    if (HOME.scene_shuffle === true) {
+      // no timed rotation: one random pick per start, Home press or change of time of day
+      if (sunPick === null || sunPickPhase !== ph) { sunPick = Math.floor(Math.random() * 1000000); sunPickPhase = ph; }
+      return pool[sunPick % pool.length];
+    }
     var mins = Math.max(5, Math.min(240, parseInt(HOME.sun_rotate_minutes, 10) || 25));
     return pool[Math.floor(Date.now() / (mins * 60000)) % pool.length];
   }
