@@ -3756,15 +3756,18 @@
     var wrap = $("np-backdrop");
     if (!wrap) return;
     var art = "";
-    if (NP_BACKDROP && !LIGHTER && !LOOP && !OLED && music && music.art && music.state !== "idle" && npVisible()) art = music.art;
+    if (NP_BACKDROP && !LIGHTER && !LOOP && !OLED && music && music.art && music.state !== "idle" && music.state !== "stopped" && npVisible()) art = music.art;
     if (art && music.state === "playing") { clearTimeout(npBdTimer); npBdTimer = null; npBdIdle = false; }
     else if (art && !npBdIdle) {
       if (!npBdTimer) npBdTimer = setTimeout(function () { npBdTimer = null; npBdIdle = true; npBackdrop(); }, NP_BD_HOLD_MS);
     } else if (!art) { clearTimeout(npBdTimer); npBdTimer = null; npBdIdle = false; npBdBad = ""; }   // no cover: a failed one may be tried again
     if (npBdIdle || art === npBdBad) art = "";
-    if (!art && npBdShown) {   // nothing to show any more: both layers go, so the next song never shows this cover
-      npBdUrl = ""; npBdShown = "";
-      for (var k = 0; k < wrap.children.length; k++) wrap.children[k].classList.remove("on");
+    if (!art) {   // nothing to show any more: a load still running is dropped (npBdUrl), and both layers go, so the next song never shows this cover
+      npBdUrl = "";
+      if (npBdShown) {
+        npBdShown = "";
+        for (var k = 0; k < wrap.children.length; k++) wrap.children[k].classList.remove("on");
+      }
     }
     if (art && art !== npBdUrl) {
       npBdUrl = art;

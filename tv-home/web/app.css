@@ -1088,11 +1088,14 @@ html.np-backdrop .np-backdrop { opacity: 1; visibility: visible; transition: opa
    and the scene changes below only apply when the cover is really there */
 html.has-video .np-backdrop, html.aerial-mode .np-backdrop { display: none; }
 html.np-backdrop:not(.has-video):not(.aerial-mode) .scene .sbg, html.np-backdrop:not(.has-video):not(.aerial-mode) .scene .fg { opacity: 0; }
-html.np-backdrop:not(.has-video):not(.aerial-mode) .scene .svid { display: none; }   /* a scene's own clip steps aside, and stops decoding */
+html.np-backdrop:not(.has-video):not(.aerial-mode) .scene .svid { display: none; }   /* a scene's own clip steps aside (hidden, so it should not be drawn) */
 /* the glass clock's fill was the scene photo: over the cover it is frosted white (more specific than the scenes' own fills) */
 html.np-backdrop:not(.has-video):not(.aerial-mode) .scene .gclock { filter: drop-shadow(0 0.25rem 1.5rem rgba(0, 0, 0, 0.42)) drop-shadow(0 0 0.1875rem rgba(0, 0, 0, 0.3)); }
 html.np-backdrop:not(.has-video):not(.aerial-mode) .scene .gclock .fill { background-image: none !important; color: rgba(255, 255, 255, 0.72); filter: none; opacity: 1; }
 html.np-backdrop:not(.has-video):not(.aerial-mode) .scene.s-fog .gclock .fill { color: rgba(255, 255, 255, 0.68); }
+/* the Liquid clock stays clear glass over the cover, as over a video */
+html.np-backdrop.clock-liquid:not(.has-video):not(.aerial-mode) .scene .gclock .fill { color: rgba(255, 255, 255, 0.2); }
+html.np-backdrop.clock-liquid:not(.has-video):not(.aerial-mode) .scene .gclock .edge { -webkit-text-stroke-color: rgba(0, 0, 0, 0.22); }
 
 /* ================= the video background (Home settings, Look; home.video_url) =================
    app.js adds html.has-video once the clip really plays. It sits over the Classic photo and under
