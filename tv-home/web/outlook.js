@@ -23,8 +23,10 @@
 
   // The place from the weather settings -> a clean { lat, lon, tz } or null.
   function cleanPlace(p) {
-    if (!p || typeof p.lat !== "number" || typeof p.lon !== "number" || !(Math.abs(p.lat) <= 90) || !(Math.abs(p.lon) <= 180)) return null;
-    return { lat: p.lat, lon: p.lon, tz: typeof p.timezone === "string" && /^[A-Za-z0-9_\/+-]{1,40}$/.test(p.timezone) ? p.timezone : "auto" };
+    var num = function (v) { return typeof v === "number" ? v : typeof v === "string" && v.trim() !== "" ? Number(v) : NaN; };
+    var lat = p ? num(p.lat) : NaN, lon = p ? num(p.lon) : NaN;
+    if (!(Math.abs(lat) <= 90) || !(Math.abs(lon) <= 180)) return null;
+    return { lat: lat, lon: lon, tz: typeof p.timezone === "string" && /^[A-Za-z0-9_\/+-]{1,40}$/.test(p.timezone) ? p.timezone : "auto" };
   }
 
   function url(pl) {
@@ -42,8 +44,9 @@
     return h12 ? ((h % 12) || 12) + ":" + m[2] + (h < 12 ? " am" : " pm") : pad(h) + ":" + m[2];
   }
   var span = function (secs) { var m = Math.round(secs / 60); return Math.floor(m / 60) + " h " + pad(m % 60) + " min"; };
+  var at = function (list, i) { return Array.isArray(list) ? list[i] : undefined; };
   var icon = function (code, day) { return code === 0 && day === 0 ? MOON : (Object.prototype.hasOwnProperty.call(ICON, code) ? ICON[code] : ""); };
-  var num = function (v) { return typeof v === "number" && isFinite(v) ? Math.round(v) + "\u00B0" : ""; };
+  var deg = function (v) { return typeof v === "number" && isFinite(v) ? Math.round(v) + "\u00B0" : ""; };
 
   // Open-Meteo's answer + the clean config -> { sun, hours, days }, or null when it holds nothing usable.
   // `now` is the date in the place's own clock, as "2026-12-27T20:00" (the hour) and "2026-12-27" (the day).
@@ -53,23 +56,23 @@
     var out = { sun: null, hours: [], days: [] };
     var di = D.time.indexOf(nowHour.slice(0, 10));
     if (di >= 0) {
-      var rise = hm(D.sunrise && D.sunrise[di], h12), set = hm(D.sunset && D.sunset[di], h12);
-      var len = D.daylight_duration && D.daylight_duration[di];
-      if (rise && set && typeof len === "number") {
-        var prev = D.daylight_duration[di - 1];
+      var rise = hm(at(D.sunrise, di), h12), set = hm(at(D.sunset, di), h12);
+      var len = at(D.daylight_duration, di);
+      if (rise && set && typeof len === "number" && len > 0 && len < 86400) {   // not the polar day or night, where the times are placeholders
+        var prev = at(D.daylight_duration, di - 1);
         var dm = typeof prev === "number" ? Math.round((len - prev) / 60) : 0;
         out.sun = { rise: rise, set: set, len: span(len), delta: dm ? (dm > 0 ? "+" : "\u2212") + Math.abs(dm) + " min" : "" };
       }
       for (var k = 1; k <= cfg.days && di + k < D.time.length; k++) {
         var d = new Date(D.time[di + k] + "T12:00:00");
-        out.days.push({ day: DAY[d.getDay()], icon: icon(D.weather_code[di + k], 1), hi: num(D.temperature_2m_max[di + k]), lo: num(D.temperature_2m_min[di + k]) });
+        out.days.push({ day: DAY[d.getDay()], icon: icon(at(D.weather_code, di + k), 1), hi: deg(at(D.temperature_2m_max, di + k)), lo: deg(at(D.temperature_2m_min, di + k)) });
       }
     }
     var hi = H.time.indexOf(nowHour);
     if (hi >= 0) {
       for (var s = 1; s <= cfg.hours && hi + 3 * s < H.time.length; s++) {
         var j = hi + 3 * s;
-        out.hours.push({ at: hm(H.time[j], h12).replace(":00", ""), icon: icon(H.weather_code[j], H.is_day && H.is_day[j]), temp: num(H.temperature_2m[j]) });
+        out.hours.push({ at: hm(H.time[j], h12).replace(":00", ""), icon: icon(at(H.weather_code, j), at(H.is_day, j)), temp: deg(at(H.temperature_2m, j)) });
       }
     }
     return out.sun || out.hours.length || out.days.length ? out : null;
@@ -81,15 +84,27 @@
   if (typeof document === "undefined") return;
 
   // ---- on the TV ----
-  var box = null, timer = null, cfg = null, place = null, last = null, lastAt = 0, askedAt = 0, h12 = false, gen = 0, shown = null;
+  var box = null, timer = null, cfg = null, place = null, placeFn = null, placeKey = "", last = null, lastAt = 0, askedAt = 0, h12 = false, gen = 0, shown = null;
   function ok() { return !document.hidden && (!shown || shown()); }
-  function nowHour() { var d = new Date(); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) + "T" + pad(d.getHours()) + ":00"; }
+  // The hour it is at the place, "2026-12-27T20:00": the answer's times are in the place's zone, not the TV's.
+  function nowHour(tz) {
+    var d = new Date();
+    try {
+      if (tz && tz !== "auto") {
+        var o = {};
+        new Intl.DateTimeFormat("en-CA", { timeZone: tz, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit" })
+          .formatToParts(d).forEach(function (x) { o[x.type] = x.value; });
+        if (o.year && o.hour) return o.year + "-" + o.month + "-" + o.day + "T" + o.hour + ":00";
+      }
+    } catch (e) {}
+    return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) + "T" + pad(d.getHours()) + ":00";
+  }
   function css() {
     if (document.getElementById("outlook-css")) return;
     var st = document.createElement("style");
     st.id = "outlook-css";
     st.textContent =
-      "#outlook{position:fixed;top:5vh;left:4.1vw;z-index:5;max-width:30vw;padding:.9vh 1.1vw;border-radius:1vh;" +
+      "#outlook{position:fixed;top:14vh;left:4.1vw;z-index:5;max-width:30vw;padding:.9vh 1.1vw;border-radius:1vh;" +
       "background:rgba(0,0,0,.45);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);color:rgba(255,255,255,.92);font:500 1.5vh/1.5 system-ui,sans-serif;pointer-events:none;" +
       "text-shadow:0 0 3px #000,0 0 6px rgba(0,0,0,.9),0 1px 2px #000}#outlook[hidden]{display:none}" +
       "#outlook .ol-sun{white-space:pre}#outlook .ol-dim{opacity:.7}" +
@@ -103,6 +118,7 @@
   }
   function draw(m) {
     if (!box) {
+      if (!m) return;
       box = el("div", "", "", document.body);
       box.id = "outlook";
       box.setAttribute("aria-hidden", "true");
@@ -126,8 +142,21 @@
     cols(m.days, function (x) { return x.day; }, function (x) { return x.icon; }, function (x) { return x.hi + " " + x.lo; });
     box.hidden = false;
   }
-  function paint() { draw(last ? build(last, cfg, nowHour(), h12) : null); }
+  function paint() {
+    if (!ok()) { if (box) box.hidden = true; return; }
+    var m = null;
+    try { m = last && place ? build(last, cfg, nowHour(place.tz), h12) : null; } catch (e) { m = null; }
+    draw(m);
+  }
+  // the place is read again each time, so a new town in the weather settings is picked up
+  function readPlace() {
+    var p = cleanPlace(placeFn && placeFn());
+    var key = p ? p.lat + "," + p.lon + "," + p.tz : "";
+    if (key !== placeKey) { placeKey = key; last = null; lastAt = 0; gen++; }
+    place = p;
+  }
   function refresh() {
+    readPlace();
     if (!cfg || !place || !ok() || !root.fetch || Date.now() - askedAt < 60000) return;
     askedAt = Date.now();
     var mine = gen;
@@ -141,9 +170,8 @@
       }, function () {});
   }
   function tick() {
-    if (!box) return;
-    if (!ok()) { box.hidden = true; return; }
-    if (!last || Date.now() - lastAt > STALE_MS) { last = null; box.hidden = true; refresh(); return; }
+    if (!ok()) { if (box) box.hidden = true; return; }
+    if (!last || Date.now() - lastAt > STALE_MS) { last = null; if (box) box.hidden = true; refresh(); return; }
     paint();
     if (Date.now() - lastAt > EVERY_MS) refresh();
   }
@@ -151,16 +179,16 @@
   // opts.place() returns the weather settings { lat, lon, timezone } as they are now
   api.start = function (c, opts) {
     clearInterval(timer); timer = null;
-    gen++; last = null; lastAt = 0; askedAt = 0;
+    gen++; last = null; lastAt = 0; askedAt = 0; placeKey = "";
     h12 = !!(opts && opts.clock24 === false);
     shown = opts && typeof opts.shown === "function" ? opts.shown : null;
-    cfg = cleanCfg(c);
-    place = cfg && opts && typeof opts.place === "function" ? cleanPlace(opts.place()) : null;
-    if (!cfg || !place) { if (box) box.hidden = true; return; }
+    placeFn = opts && typeof opts.place === "function" ? opts.place : null;
+    cfg = placeFn ? cleanCfg(c) : null;
+    if (!cfg) { if (box) box.hidden = true; return; }
     css();
     refresh();
-    timer = setInterval(tick, TICK_MS);
+    timer = setInterval(tick, TICK_MS);   // keeps asking until an answer comes, and notices a new place
   };
   api.setClock24 = function (c) { h12 = c === false; if (last) paint(); };
-  document.addEventListener("visibilitychange", function () { if (!document.hidden) { if (last) paint(); refresh(); } });
+  document.addEventListener("visibilitychange", function () { if (cfg) { if (last) paint(); refresh(); } });
 })(typeof window !== "undefined" ? window : globalThis);

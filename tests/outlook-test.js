@@ -10,7 +10,9 @@ assert.strictEqual(O.cleanCfg(undefined), null);
 
 assert.deepStrictEqual(O.cleanPlace({ lat: 59.9, lon: 10.7, timezone: "Europe/Oslo" }), { lat: 59.9, lon: 10.7, tz: "Europe/Oslo" });
 assert.strictEqual(O.cleanPlace({ lat: 95, lon: 10 }), null);
-assert.strictEqual(O.cleanPlace({ lat: "59", lon: 10 }), null);
+assert.deepStrictEqual(O.cleanPlace({ lat: "59.9", lon: "10.7" }), { lat: 59.9, lon: 10.7, tz: "auto" });
+assert.strictEqual(O.cleanPlace({ lat: "", lon: 10 }), null);
+assert.strictEqual(O.cleanPlace({ lat: "x", lon: 10 }), null);
 assert.strictEqual(O.cleanPlace({ lat: 1, lon: 1, timezone: "x&y=1" }).tz, "auto");   // nothing odd reaches the address
 assert.ok(O.url({ lat: 59.9, lon: 10.7, tz: "Europe/Oslo" }).includes("timezone=Europe%2FOslo"));
 
