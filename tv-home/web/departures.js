@@ -88,7 +88,7 @@
     var st = document.createElement("style");
     st.id = "departures-css";
     st.textContent =
-      "#departures{position:fixed;top:2.2vh;right:2vw;z-index:5;max-width:24vw;padding:.9vh 1.1vw;border-radius:1vh;" +
+      "#departures{position:fixed;top:2.2vh;right:10vw;z-index:5;max-width:24vw;padding:.9vh 1.1vw;border-radius:1vh;" +
       "background:rgba(0,0,0,.28);color:rgba(255,255,255,.88);font:500 1.5vh/1.5 system-ui,sans-serif;pointer-events:none;" +
       "text-shadow:0 1px 3px rgba(0,0,0,.6)}#departures[hidden]{display:none}" +
       "#departures .dp-h{font-weight:700;opacity:.7;letter-spacing:.04em;margin-top:.6vh;text-transform:uppercase;font-size:1.25vh}" +
