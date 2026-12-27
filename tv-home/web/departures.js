@@ -136,7 +136,7 @@
     st.id = "departures-css";
     st.textContent =
       "#departures{position:fixed;top:28vh;right:4.1vw;z-index:5;max-width:24vw;padding:.9vh 1.1vw;border-radius:1vh;" +
-      "background:none;color:rgba(255,255,255,.92);font:500 1.5vh/1.5 system-ui,sans-serif;pointer-events:none;" +
+      "background:rgba(0,0,0,.45);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);color:rgba(255,255,255,.92);font:500 1.5vh/1.5 system-ui,sans-serif;pointer-events:none;" +
       "text-shadow:0 0 3px #000,0 0 6px rgba(0,0,0,.9),0 1px 2px #000}#departures[hidden]{display:none}" +
       "#departures .dp-h{font-weight:700;opacity:.7;letter-spacing:.04em;margin-top:.6vh;text-transform:uppercase;font-size:1.25vh}" +
       "#departures .dp-h:first-child{margin-top:0}" +
