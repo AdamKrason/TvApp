@@ -17,9 +17,9 @@ class DepartureStops(unittest.TestCase):
     def test_drops_bad_ids_and_values(self):
         out = config._home({"departures": {"stops": [
             {"id": "NSR:StopPlace:1; drop", "name": "x"},
-            {"id": "NSR:Quay:5", "limit": 99, "lines": [1, "", "L1"]},
+            {"id": "NSR:StopPlace:5", "limit": 99, "lines": [1, "", "L1"]},
             "nope"]}})
-        self.assertEqual(out["departures"]["stops"], [{"id": "NSR:Quay:5", "lines": ["L1"]}])
+        self.assertEqual(out["departures"]["stops"], [{"id": "NSR:StopPlace:5", "lines": ["L1"]}])
 
     def test_at_most_four_stops(self):
         stops = [{"id": "NSR:StopPlace:%d" % i} for i in range(1, 9)]

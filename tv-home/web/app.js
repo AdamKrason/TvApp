@@ -1241,7 +1241,9 @@
     SCENE_MS = Math.max(5, parseInt(ST.scene_seconds || HOME.scene_seconds, 10) || 20) * 1000;
     SUN_SYNC = typeof ST.sun_sync === "boolean" ? ST.sun_sync : !!HOME.sun_sync;
     SCENE_SHUFFLE = !SUN_SYNC && HOME.scene_shuffle === true;
-    if (window.Departures) window.Departures.start(HOME.departures, { clock24: CLOCK24 });   // next buses and trains, top right (departures.js)   // one random scene per start and per return from an app, no timed rotation
+    // one random scene per start and per return from an app, no timed rotation
+    // next buses and trains, top right (departures.js): only on the Night look, and not while something covers the home
+    if (window.Departures) window.Departures.start(HOME.departures, { clock24: CLOCK24, shown: function () { return NIGHT && !OLED && !LOOP && !covered(); } });
     var people = CFG.people || [{ id: "person1", name: "Person 1" }, { id: "person2", name: "Person 2" }];
     // people added, renamed or removed in Home settings with no bridge to keep them
     var lst = kept("tvhome.people.list");
@@ -1937,9 +1939,16 @@
   function shuffleOnResume() {
     if (SUN_SYNC && HOME.scene_shuffle === true && NIGHT && !LOOP && zone !== "settings" && !designBackground()) {
       // sun_sync with scene_shuffle: a new random pick from this time of day's pool on each Home or resume
-      sunPick = Math.floor(Math.random() * 1000000);
-      sunPickPhase = sunPhase();
-      applySunSync();
+      if (document.documentElement.classList.contains("aerial-mode")) return;
+      var cur = SCENES[scene] && SCENES[scene].id, idx = -1;
+      for (var tries = 0; tries < 6; tries++) {   // not the scene already showing, when the pool has another
+        sunPick = Math.floor(Math.random() * 1000000);
+        sunPickPhase = sunPhase();
+        var tid = sunTargetScene();
+        idx = SCENES.map(function (s) { return s.id; }).indexOf(tid);
+        if (tid !== cur) break;
+      }
+      if (idx >= 0 && idx !== scene && sceneEls.length === SCENES.length) showScene(idx);
       return;
     }
     if (!SCENE_SHUFFLE || !NIGHT || LOOP || SCENES.length < 2 || zone === "settings" || designBackground()) return;
@@ -8193,7 +8202,7 @@
     var rows = L ? L.langs.map(function (l) {
       return { kind: "choice", key: "lang:" + l.id, label: l.name, lang: l.locale, checked: L.lang() === l.id, act: function () {
         ST.lang = l.id; L.set(l.id); saveSettings(); staticText();
-        if (CLOCK24 !== clock24()) { CLOCK24 = !CLOCK24; glassShown = ""; clock(); if (SHAB_ON) refreshShabbat(); }
+        if (CLOCK24 !== clock24()) { CLOCK24 = !CLOCK24; if (window.Departures) window.Departures.setClock24(CLOCK24); glassShown = ""; clock(); if (SHAB_ON) refreshShabbat(); }
       } };
     }) : [];
     if (inboxCan()) rows.unshift(inboxRow("top-inbox-now"));   // a linked TV: Get my new design, at the top
@@ -8994,7 +9003,7 @@
       ST.scene_seconds = n; SCENE_MS = n * 1000; saveSettings();
     } });
     rows.push({ kind: "cycle", key: "clock", label: t("clock"), value: CLOCK24 ? t("clock_24") : t("clock_12"), act: function () {
-      CLOCK24 = !CLOCK24; ST.clock = CLOCK24 ? "24h" : "12h"; saveSettings(); glassShown = ""; clock(); if (SHAB_ON) refreshShabbat();
+      CLOCK24 = !CLOCK24; if (window.Departures) window.Departures.setClock24(CLOCK24); ST.clock = CLOCK24 ? "24h" : "12h"; saveSettings(); glassShown = ""; clock(); if (SHAB_ON) refreshShabbat();
     } });
     // g17: the clock on or off (a design picks its own, so the row is not there with one on)
     if (!(typeof CouchDesign !== "undefined" && CouchDesign.on())) rows.push({ kind: "toggle", key: "show-clock", label: t("show_clock"),

@@ -449,12 +449,12 @@ ICON_SETS = ("builtin", "line", "solid", "duotone", "tile", "glass", "playful", 
 
 
 def _departure_stops(d):
-    """home.departures.stops: Entur stops (NSR:StopPlace:123 or NSR:Quay:123), at most four, each with an optional
+    """home.departures.stops: Entur stops (NSR:StopPlace:123), at most four, each with an optional
     name, a limit of 1 to 8 rows and a list of line numbers to keep. Anything else is dropped."""
     raw = d.get("stops") if isinstance(d, dict) and isinstance(d.get("stops"), list) else []
     out = []
     for s in raw:
-        if not isinstance(s, dict) or not isinstance(s.get("id"), str) or not re.fullmatch(r"NSR:(StopPlace|Quay):\d{1,9}", s["id"]):
+        if not isinstance(s, dict) or not isinstance(s.get("id"), str) or not re.fullmatch(r"NSR:StopPlace:\d{1,9}", s["id"]):
             continue
         stop = {"id": s["id"]}
         if isinstance(s.get("name"), str) and s["name"].strip():

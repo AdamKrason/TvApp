@@ -32,7 +32,7 @@ assert.strictEqual(D.when(at(-5), now), "");   // left a while ago: not shown
 assert.match(D.when(at(90), now, true), /^\d{1,2}:\d\d (am|pm)$/);
 g = D.build(data, D.cleanStops({ stops: [{ id: "NSR:StopPlace:6737", lines: ["79"], limit: 2 }] }), now);
 assert.deepStrictEqual(g[0].rows.map((r) => r.when), ["3 min", "20 min"]);   // filter first, then the limit
-assert.deepStrictEqual(D.cleanStops({ stops: [{ id: "NSR:Quay:5", limit: "3", lines: ["", "L1"], name: " A " }] }),
-  [{ id: "NSR:Quay:5", name: "A", limit: 4, lines: ["L1"] }]);
+assert.deepStrictEqual(D.cleanStops({ stops: [{ id: "NSR:StopPlace:5", limit: "3", lines: ["", "L1"], name: " A " }] }),
+  [{ id: "NSR:StopPlace:5", name: "A", limit: 4, lines: ["L1"] }]);
 assert.deepStrictEqual(D.build({},D.cleanStops({ stops: [{ id: "NSR:StopPlace:6737" }] }), now), []);
 console.log("departures ok");

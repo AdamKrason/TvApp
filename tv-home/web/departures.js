@@ -6,8 +6,8 @@
 // parsed as HTML or followed as a link. Off unless home.departures lists at least one stop.
 (function (root) {
   var API = "https://api.entur.io/journey-planner/v3/graphql";
-  var CLIENT = "adamkrason-tvapp";
-  var ID_RE = /^NSR:(StopPlace|Quay):\d{1,9}$/;
+  var CLIENT = "couch-tv-home";
+  var ID_RE = /^NSR:StopPlace:\d{1,9}$/;
   var EVERY_S = 30, TICK_S = 10;   // ask every 30 s, and tick the minutes down every 10 s
 
   // The user's config -> a clean list of stops, or [] when there is nothing usable.
@@ -79,7 +79,9 @@
   if (typeof document === "undefined") return;
 
   // ---- on the TV ----
-  var box = null, timer = null, stops = [], last = null, lastAt = 0, h12 = false, gen = 0;
+  var box = null, timer = null, stops = [], last = null, lastAt = 0, h12 = false, gen = 0, shown = null;
+  // draw and ask only while the home is in front and the look shows the card (opts.shown, from app.js)
+  function ok() { return !document.hidden && (!shown || shown()); }
   var STALE_MS = 5 * 60000;   // no answer for this long: hide the card rather than show old minutes
   function css() {
     if (document.getElementById("departures-css")) return;
@@ -120,7 +122,7 @@
     box.hidden = !any;
   }
   function refresh() {
-    if (!stops.length || document.hidden || !root.fetch) return;
+    if (!stops.length || !ok() || !root.fetch) return;
     var mine = gen;
     root.fetch(API, { method: "POST", credentials: "omit", cache: "no-store",
       headers: { "Content-Type": "application/json", "ET-Client-Name": CLIENT }, body: query(stops) })
@@ -134,7 +136,8 @@
   }
   // The minutes tick down between asks, from the last answer.
   function tick() {
-    if (!last || !box || document.hidden) return;
+    if (!last || !box) return;
+    if (!ok()) { box.hidden = true; return; }
     if (Date.now() - lastAt > STALE_MS) { last = null; box.hidden = true; return; }
     draw(build(last, stops, Date.now(), h12));
   }
@@ -142,6 +145,7 @@
   api.start = function (cfg, opts) {
     clearInterval(timer); timer = null;
     gen++; last = null; h12 = !!(opts && opts.clock24 === false);
+    shown = opts && typeof opts.shown === "function" ? opts.shown : null;
     stops = cleanStops(cfg);
     if (!stops.length) { if (box) box.hidden = true; return; }
     css();
@@ -149,5 +153,6 @@
     var n = 0, per = EVERY_S / TICK_S;
     timer = setInterval(function () { n++; tick(); if (n % per === 0) refresh(); }, TICK_S * 1000);
   };
+  api.setClock24 = function (c) { h12 = c === false; if (last) tick(); };
   document.addEventListener("visibilitychange", function () { if (!document.hidden) refresh(); });
 })(typeof window !== "undefined" ? window : globalThis);
