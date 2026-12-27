@@ -196,7 +196,9 @@
     if ((!stops.length && !trip) || !ok() || !root.fetch) return;
     var mine = gen;
     // a journey search is dearer than a departure list: ask for it every few minutes, not every 30 s
-    var withTrip = trip && (!tripData || Date.now() - tripAt > TRIP_EVERY_MS);
+    // (or at once when the cached journey has left and no longer shows)
+    var withTrip = !!trip && (!tripData || Date.now() - tripAt > TRIP_EVERY_MS || !buildTrip({ t0: tripData }, trip, Date.now(), h12));
+    if (!stops.length && !withTrip) return;   // a trip only config has nothing to ask between journey searches
     root.fetch(API, { method: "POST", credentials: "omit", cache: "no-store",
       headers: { "Content-Type": "application/json", "ET-Client-Name": CLIENT }, body: query(stops, withTrip ? trip : null) })
       .then(function (r) { return r.ok ? r.text() : null; })
@@ -205,7 +207,7 @@
         try { j = s == null || s.length > 524288 ? null : JSON.parse(s); } catch (e) { j = null; }
         if (mine !== gen) return;   // the stops changed while this was on its way
         if (j && j.data) {
-          last = j.data; lastAt = Date.now();
+          last = j.data; lastAt = Date.now();   // (a trip only config refreshes lastAt on each journey search)
           if (withTrip) { tripData = j.data.t0 || null; tripAt = Date.now(); }
           paint();
         }   // nothing usable: keep what is showing for now
