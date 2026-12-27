@@ -19,7 +19,9 @@
       if (!s || typeof s.id !== "string" || !ID_RE.test(s.id)) continue;
       var lim = s.limit;
       var lines = Array.isArray(s.lines) ? s.lines.filter(function (l) { return typeof l === "string" && l.length > 0 && l.length <= 8; }) : [];
-      out.push({ id: s.id, name: typeof s.name === "string" ? s.name.trim().slice(0, 40) : "",
+      var dests = Array.isArray(s.dests) ? s.dests.filter(function (d) { return typeof d === "string" && d.trim(); })
+        .map(function (d) { return d.trim().slice(0, 40).toLowerCase(); }).slice(0, 6) : [];
+      out.push({ id: s.id, name: typeof s.name === "string" ? s.name.trim().slice(0, 40) : "", dests: dests,
         limit: typeof lim === "number" && lim % 1 === 0 && lim >= 1 && lim <= 8 ? lim : 4, lines: lines });
     }
     return out;
@@ -28,7 +30,7 @@
   // One request for every stop, each under its own alias (s0, s1, ...).
   function query(stops) {
     var parts = stops.map(function (s, i) {
-      var n = Math.min(40, s.limit * 6);   // room to drop the lines that are filtered out
+      var n = s.lines.length || s.dests.length ? 100 : Math.min(40, s.limit * 6);   // room to drop the lines that are filtered out
       return "s" + i + ': stopPlace(id:"' + s.id + '"){ name estimatedCalls(numberOfDepartures:' + n + ', timeRange:7200){ ' +
         "expectedDepartureTime realtime cancellation destinationDisplay{frontText} " +
         "serviceJourney{ journeyPattern{ line{ publicCode transportMode } } } } }";
@@ -62,6 +64,8 @@
         var line = c.serviceJourney && c.serviceJourney.journeyPattern && c.serviceJourney.journeyPattern.line || {};
         var code = typeof line.publicCode === "string" ? line.publicCode : "";
         if (stops[i].lines.length && stops[i].lines.indexOf(code) < 0) continue;
+        var dest0 = c.destinationDisplay && typeof c.destinationDisplay.frontText === "string" ? c.destinationDisplay.frontText : "";
+        if (stops[i].dests.length && !stops[i].dests.some(function (d) { return dest0.toLowerCase().indexOf(d) >= 0; })) continue;
         var w = when(c.expectedDepartureTime, now, h12);
         if (!w) continue;
         rows.push({ line: code, mode: typeof line.transportMode === "string" ? line.transportMode : "",
@@ -88,7 +92,7 @@
     var st = document.createElement("style");
     st.id = "departures-css";
     st.textContent =
-      "#departures{position:fixed;top:2.2vh;right:10vw;z-index:5;max-width:24vw;padding:.9vh 1.1vw;border-radius:1vh;" +
+      "#departures{position:fixed;top:28vh;right:2vw;z-index:5;max-width:24vw;padding:.9vh 1.1vw;border-radius:1vh;" +
       "background:rgba(0,0,0,.28);color:rgba(255,255,255,.88);font:500 1.5vh/1.5 system-ui,sans-serif;pointer-events:none;" +
       "text-shadow:0 1px 3px rgba(0,0,0,.6)}#departures[hidden]{display:none}" +
       "#departures .dp-h{font-weight:700;opacity:.7;letter-spacing:.04em;margin-top:.6vh;text-transform:uppercase;font-size:1.25vh}" +
