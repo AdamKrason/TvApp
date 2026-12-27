@@ -51,4 +51,9 @@ const bt = D.buildTrip(tp, T, now, false);
 assert.deepStrictEqual(bt.legs, [{ mode: "foot", code: "", mins: 4 }, { mode: "bus", code: "79", mins: 10 }]);   // the 10 second walk is dropped
 assert.ok(bt.mins === 42 && bt.label === "B" && /^\d\d:\d\d$/.test(bt.start));
 assert.strictEqual(D.buildTrip({}, T, now, false), null);
+assert.ok(/^\d{1,2}:\d\d (am|pm)$/.test(D.buildTrip(tp, T, now, true).start));   // 12 hour clock, same style as the stop rows
+const past = { t0: { tripPatterns: [{ expectedStartTime: at(-10), expectedEndTime: at(30), duration: 2400 }] } };
+assert.strictEqual(D.buildTrip(past, T, now, false), null);   // already left
+assert.ok(JSON.parse(D.query(D.cleanStops({ stops: [{ id: "NSR:StopPlace:6737", dests: ["x"] }] }), null)).query.includes("numberOfDepartures:100"));
+assert.ok(!JSON.parse(D.query([], null)).query.includes("trip("));   // no trip asked for unless given
 console.log("departures ok");

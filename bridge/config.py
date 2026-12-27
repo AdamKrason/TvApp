@@ -469,7 +469,8 @@ def _departure_trip(d):
 
 def _departure_stops(d):
     """home.departures.stops: Entur stops (NSR:StopPlace:123), at most four, each with an optional
-    name, a limit of 1 to 8 rows and a list of line numbers to keep and a list of destination names to keep and min_minutes (1 to 120), the soonest departure worth showing. Anything else is dropped."""
+    name, a limit of 1 to 8 rows, and optionally a list of line numbers to keep, a list of destination
+    names to keep, and min_minutes (1 to 120), the soonest departure worth showing. Anything else is dropped."""
     raw = d.get("stops") if isinstance(d, dict) and isinstance(d.get("stops"), list) else []
     out = []
     for s in raw:

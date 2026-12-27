@@ -3,12 +3,13 @@
 // (https://developer.entur.org, NLOD licence), which covers Ruter and the rest of Norway, with no key; Entur only
 // asks for a client name header. The TV asks it directly, so no computer is needed.
 // Display only: the answer is turned into plain strings and drawn with textContent. Nothing in it is run,
-// parsed as HTML or followed as a link. Off unless home.departures lists at least one stop.
+// parsed as HTML or followed as a link. Off unless home.departures lists at least one stop or a trip.
 (function (root) {
   var API = "https://api.entur.io/journey-planner/v3/graphql";
   var CLIENT = "couch-tv-home";
   var ID_RE = /^NSR:StopPlace:\d{1,9}$/;
-  var EVERY_S = 30, TICK_S = 10;   // ask every 30 s, and tick the minutes down every 10 s
+  var TRIP_EVERY_MS = 3 * 60000;
+  var EVERY_S = 30, TICK_S = 10;  // ask every 30 s, and tick the minutes down every 10 s
 
   // The user's config -> a clean list of stops, or [] when there is nothing usable.
   function cleanStops(cfg) {
@@ -65,6 +66,9 @@
     if (m < -1) return "";
     if (m < 1) return "nå";
     if (m <= 30) return m + " min";
+    return clock(t, h12);
+  }
+  function clock(t, h12) {
     var d = new Date(t), h = d.getHours(), mi = (d.getMinutes() < 10 ? "0" : "") + d.getMinutes();
     if (h12) return ((h % 12) || 12) + ":" + mi + (h < 12 ? " am" : " pm");
     return (h < 10 ? "0" : "") + h + ":" + mi;
@@ -105,10 +109,7 @@
     if (!trip || !p || typeof p.duration !== "number" || !(p.duration > 0)) return null;
     var s = Date.parse(p.expectedStartTime), e = Date.parse(p.expectedEndTime);
     if (!isFinite(s) || !isFinite(e) || s < now - 60000) return null;
-    var hm = function (t) {
-      var d = new Date(t), h = d.getHours(), mi = (d.getMinutes() < 10 ? "0" : "") + d.getMinutes();
-      return h12 ? ((h % 12) || 12) + ":" + mi + (h < 12 ? "am" : "pm") : (h < 10 ? "0" : "") + h + ":" + mi;
-    };
+    var hm = function (t) { return clock(t, h12); };
     var legs = [];
     (Array.isArray(p.legs) ? p.legs : []).slice(0, 8).forEach(function (l) {
       if (!l || typeof l.mode !== "string") return;
@@ -126,7 +127,7 @@
   if (typeof document === "undefined") return;
 
   // ---- on the TV ----
-  var box = null, timer = null, stops = [], trip = null, last = null, lastAt = 0, h12 = false, gen = 0, shown = null;
+  var box = null, timer = null, stops = [], trip = null, tripData = null, tripAt = 0, last = null, lastAt = 0, h12 = false, gen = 0, shown = null;
   // draw and ask only while the home is in front and the look shows the card (opts.shown, from app.js)
   function ok() { return !document.hidden && (!shown || shown()); }
   var STALE_MS = 5 * 60000;   // no answer for this long: hide the card rather than show old minutes
@@ -172,7 +173,7 @@
     if (tr) {   // the journey: where to, how long, and when it leaves and arrives
       any = true;
       var t = document.createElement("div"); t.className = "dp-t";
-      var a = document.createElement("span"); a.textContent = "→ " + tr.label;
+      var a = document.createElement("span"); a.textContent = tr.label ? "→ " + tr.label : "→";
       var b = document.createElement("b"); b.textContent = tr.mins + " min";
       var c = document.createElement("span"); c.textContent = tr.start + "–" + tr.end;
       t.appendChild(a); t.appendChild(b); t.appendChild(c);
@@ -181,7 +182,8 @@
         tr.legs.forEach(function (l, i) {
           if (i) { var arrow = document.createElement("span"); arrow.className = "dp-a"; arrow.textContent = "\u203A"; wrap.appendChild(arrow); }
           var s = document.createElement("span"); s.className = "dp-leg";
-          s.textContent = (ICON[l.mode] || "\u2022") + (l.mode === "foot" ? "" : " " + l.code);
+          var ic = Object.prototype.hasOwnProperty.call(ICON, l.mode) ? ICON[l.mode] : "\u2022";
+          s.textContent = ic + (l.mode === "foot" || !l.code ? "" : " " + l.code);
           wrap.appendChild(s);
         });
         box.appendChild(t); box.appendChild(wrap);
@@ -189,18 +191,24 @@
     }
     box.hidden = !any;
   }
-  function paint() { draw(build(last, stops, Date.now(), h12), buildTrip(last, trip, Date.now(), h12)); }
+  function paint() { draw(build(last, stops, Date.now(), h12), buildTrip({ t0: tripData }, trip, Date.now(), h12)); }
   function refresh() {
     if ((!stops.length && !trip) || !ok() || !root.fetch) return;
     var mine = gen;
+    // a journey search is dearer than a departure list: ask for it every few minutes, not every 30 s
+    var withTrip = trip && (!tripData || Date.now() - tripAt > TRIP_EVERY_MS);
     root.fetch(API, { method: "POST", credentials: "omit", cache: "no-store",
-      headers: { "Content-Type": "application/json", "ET-Client-Name": CLIENT }, body: query(stops, trip) })
+      headers: { "Content-Type": "application/json", "ET-Client-Name": CLIENT }, body: query(stops, withTrip ? trip : null) })
       .then(function (r) { return r.ok ? r.text() : null; })
       .then(function (s) {
         var j = null;
         try { j = s == null || s.length > 524288 ? null : JSON.parse(s); } catch (e) { j = null; }
         if (mine !== gen) return;   // the stops changed while this was on its way
-        if (j && j.data) { last = j.data; lastAt = Date.now(); paint(); }   // nothing usable: keep what is showing for now
+        if (j && j.data) {
+          last = j.data; lastAt = Date.now();
+          if (withTrip) { tripData = j.data.t0 || null; tripAt = Date.now(); }
+          paint();
+        }   // nothing usable: keep what is showing for now
       }, function () {});
   }
   // The minutes tick down between asks, from the last answer.
@@ -213,7 +221,7 @@
 
   api.start = function (cfg, opts) {
     clearInterval(timer); timer = null;
-    gen++; last = null; h12 = !!(opts && opts.clock24 === false);
+    gen++; last = null; tripData = null; tripAt = 0; h12 = !!(opts && opts.clock24 === false);
     shown = opts && typeof opts.shown === "function" ? opts.shown : null;
     stops = cleanStops(cfg); trip = cleanTrip(cfg);
     if (!stops.length && !trip) { if (box) box.hidden = true; return; }

@@ -2435,14 +2435,14 @@ html.idle-photo .apps {
   pointer-events: none;
   transition: opacity 400ms ease, visibility 0s linear 400ms;
 }
-/* A song on the music card: the card stays beside the beats while Keep watching and the dock fade, so the
-   faded home still says what is playing */
-html.idle-photo .shelf,
+/* The music card row (#shelf-section, not Live now) stays on while idle, so the faded home still says what is
+   playing; its own Keep watching header and tiles fade as before */
+html.idle-photo #shelf-section,
 html.idle-photo .np.on { opacity: 1; visibility: visible; }
-/* The wide card (spotify.wide_card) slides down into the corner where the dock was, so it stays on while idle */
-html.idle-photo.theme-night:not(.spotify-row) .shelf { top: auto; bottom: 3vh; margin-top: 0; transition: opacity 400ms ease; }
-html.idle-photo .shelf-head,
-html.idle-photo .shelf-clip {
+/* The wide card (spotify.wide_card) moves down into the corner where the dock was (it jumps: top cannot animate) */
+html.idle-photo.theme-night:not(.spotify-row) #shelf-section { top: auto; bottom: 3vh; margin-top: 0; transition: opacity 400ms ease; }
+html.idle-photo #shelf-section .shelf-head,
+html.idle-photo #shelf-section .shelf-clip {
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
