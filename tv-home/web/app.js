@@ -305,6 +305,7 @@
       LIGHTER = LOW_END;
       document.documentElement.classList.toggle("lighter", LIGHTER);
       if (LOOP) loopLighter();
+      npBackdrop();
       if (late) { ambientSync(); movingTiles(); renderShelf(); paintFocus(); }   // else the settings code goes on to do these
       if (LIGHTER) lighterTold();
     };
@@ -3761,6 +3762,10 @@
       if (!npBdTimer) npBdTimer = setTimeout(function () { npBdTimer = null; npBdIdle = true; npBackdrop(); }, NP_BD_HOLD_MS);
     } else if (!art) { clearTimeout(npBdTimer); npBdTimer = null; npBdIdle = false; npBdBad = ""; }   // no cover: a failed one may be tried again
     if (npBdIdle || art === npBdBad) art = "";
+    if (!art && npBdShown) {   // nothing to show any more: both layers go, so the next song never shows this cover
+      npBdUrl = ""; npBdShown = "";
+      for (var k = 0; k < wrap.children.length; k++) wrap.children[k].classList.remove("on");
+    }
     if (art && art !== npBdUrl) {
       npBdUrl = art;
       var img = new Image();
@@ -3772,12 +3777,14 @@
         front.classList.remove("on");
         npBdFront = 1 - npBdFront;
         npBdShown = art;
+        npBdBad = "";
         npBackdrop();
       };
-      img.onerror = function () { if (npBdUrl !== art) return; npBdUrl = ""; npBdShown = ""; npBdBad = art; npBackdrop(); };
+      img.onerror = function () { if (npBdUrl !== art) return; npBdBad = art; npBackdrop(); };
       img.src = art;
     }
-    document.documentElement.classList.toggle("np-backdrop", !!art && npBdShown === art);
+    // on while a cover shows, also while the next one loads, so the scene photo does not flash back between songs
+    document.documentElement.classList.toggle("np-backdrop", !!art && !!npBdShown);
   }
   var AMBIENT_MUSIC = false, ambientOpen = false, ambientDismissed = false, ambI = 1;
   var lastTrackKey = "", paletteCache = {}, curProgress = 0, curDuration = 0;

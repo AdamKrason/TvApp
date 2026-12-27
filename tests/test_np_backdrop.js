@@ -18,9 +18,9 @@ ok(/id="np-backdrop"[^>]*><div class="npbd"><\/div><div class="npbd"><\/div><\/d
 // the look: blurred, dimmed, crossfading, with the scene photos stepping aside and a darker top for the clock
 ok(/\.npbd \{[^}]*filter: blur\([^)]*\) brightness\(0\.[0-9]+\)/.test(css), "the cover is blurred and dimmed");
 ok(/\.npbd \{[^}]*transition: opacity 1200ms/.test(css) && /\.npbd\.on \{ opacity: 1; \}/.test(css), "the layers crossfade");
-ok(/html\.np-backdrop \.scene \.sbg, html\.np-backdrop \.scene \.fg \{ opacity: 0; transition: opacity 1200ms[^}]*\}/.test(css), "the scene photos fade out under it");
+ok(/\.scene \.sbg, \.scene \.fg \{[^}]*transition: opacity 1200ms/.test(css), "the scene photos fade out under it");
 ok(/\.np-backdrop::after[^}]*linear-gradient\(180deg, rgba\(0, 0, 0, 0\.[0-9]+\) 0%/.test(css), "the top is darker for the clock and date");
-ok(/html\.np-backdrop \.gclock \.fill/.test(css), "the glass clock gets a plain fill over the cover");
+ok(/\.scene \.gclock \.fill \{ background-image: none/.test(css), "the glass clock gets a plain fill over the cover");
 
 // the setting: Home settings win over home.np_backdrop, on unless false; a row in Now playing
 ok(/NP_BACKDROP = typeof ST\.np_backdrop === "boolean" \? ST\.np_backdrop : HOME\.np_backdrop !== false;/.test(app), "saved setting, then the design, else on");
@@ -61,7 +61,10 @@ w.loaded(0);
 ok(w.classes.has("np-backdrop") && w.layers[1].on && w.layers[1].style.backgroundImage === "url(a.jpg)", "the loaded cover fades in on a layer");
 
 w.ctx.music = song("b.jpg");
-w.ctx.npBackdrop(); w.loaded(1);
+w.ctx.npBackdrop();
+ok(w.classes.has("np-backdrop") && w.layers[1].on, "while the next cover loads the old one stays and the scene photo does not flash back");
+w.loaded(1);
+ok(w.classes.has("np-backdrop"), "the class stays on through the change of song");
 ok(w.layers[0].on && !w.layers[1].on && w.layers[0].style.backgroundImage === "url(b.jpg)", "the next song crossfades to the other layer");
 
 w.ctx.music = song("b.jpg", "paused");
@@ -69,13 +72,19 @@ w.ctx.npBackdrop();
 ok(w.classes.has("np-backdrop") && w.timers.length === 1 && w.timers[0].ms === 90000, "a paused song keeps it for a while");
 w.timers[0].f();
 ok(!w.classes.has("np-backdrop"), "after the wait the scene photos come back");
+ok(!w.layers[0].on && !w.layers[1].on, "both layers are cleared, so no old cover is left to show");
 w.ctx.music = song("b.jpg");
 w.ctx.npBackdrop();
+ok(!w.classes.has("np-backdrop"), "playing again waits for the cover to load");
+w.loaded(2);
 ok(w.classes.has("np-backdrop"), "playing again brings it back");
 
 w.ctx.music = null;
 w.ctx.npBackdrop();
-ok(!w.classes.has("np-backdrop"), "no music, no backdrop");
+ok(!w.classes.has("np-backdrop") && !w.layers[0].on && !w.layers[1].on, "no music, no backdrop, no old cover on a layer");
+w.ctx.music = song("c.jpg");
+w.ctx.npBackdrop();
+ok(!w.layers[0].on && !w.layers[1].on, "the next song never shows the previous cover while it loads");
 
 for (const [name, over] of [["off", { NP_BACKDROP: false }], ["Lighter", { LIGHTER: true }], ["Loop", { LOOP: true }], ["OLED", { OLED: true }],
   ["no cover", { music: song("") }], ["card hidden", { npVisible: () => false }], ["idle card", { music: song("a.jpg", "idle") }]]) {
@@ -104,10 +113,22 @@ ok(!w.classes.has("np-backdrop"), "the old cover does not linger under a song wh
 
 // aerial and video backgrounds keep the screen, a scene's own clip steps aside, the transition is scoped
 ok(/html\.has-video \.np-backdrop, html\.aerial-mode \.np-backdrop \{ display: none; \}/.test(css), "no cover over the video or aerial backgrounds (and the saver's clock)");
-ok(/html\.np-backdrop \.scene \.svid \{ opacity: 0; \}/.test(css), "a scene's own clip fades out under the cover");
-ok(!/^\.scene \.sbg, \.scene \.fg \{ transition/m.test(css), "the photo transition is only under html.np-backdrop");
+const NB = "html\\.np-backdrop:not\\(\\.has-video\\):not\\(\\.aerial-mode\\)";
+ok(new RegExp(NB + " \\.scene \\.svid \\{ display: none; \\}").test(css), "a scene's own clip steps aside and stops decoding under the cover");
+ok(new RegExp(NB + " \\.scene \\.sbg, " + NB + " \\.scene \\.fg \\{ opacity: 0; \\}").test(css), "the scene photos fade out only where the cover is really shown");
+ok(/^\.scene \.sbg, \.scene \.fg \{[^}]*transition: opacity 1200ms/m.test(css), "the photo fades back as well as out (the transition is on the base rule)");
+ok(new RegExp(NB + " \\.scene \\.gclock \\.fill \\{ background-image: none !important; color: rgba").test(css), "the clock fill override is more specific than the scenes' own fills");
+ok(!/html\.np-backdrop \.gclock/.test(css) && !/, html\.np-backdrop \.scene/.test(css), "no unscoped np-backdrop scene rule is left");
 
 // Lighter home switched on takes the blur away at once
 ok(/function setLighter\(on\) \{[^}]*npBackdrop\(\)/.test(app), "setLighter re-reads the backdrop");
+ok(/LIGHTER = LOW_END;[^}]*npBackdrop\(\);/.test(app), "the low end check turning Lighter on re-reads the backdrop");
+
+// a different cover that loads clears an earlier failure
+w = world({ music: song("bad.jpg") });
+w.ctx.npBackdrop(); w.loads[0].onerror();
+ok(w.ctx.npBdBad === "bad.jpg", "the failed cover is remembered");
+w.ctx.music = song("good.jpg"); w.ctx.npBackdrop(); w.loaded(1);
+ok(w.ctx.npBdBad === "", "a cover that loads clears the remembered failure");
 
 console.log(n + " passed");
