@@ -1932,6 +1932,12 @@
     for (var k = 0; k < SCENES.length; k++) if (k !== i && !SCENES[k].lost) pool.push(k);
     return pool.length ? pool[Math.floor(Math.random() * pool.length)] : i;
   }
+  // Back at the front from an app: with home.scene_shuffle, show another scene, under the same guards as the timed change.
+  function shuffleOnResume() {
+    if (!SCENE_SHUFFLE || !NIGHT || LOOP || SCENES.length < 2 || zone === "settings" || designBackground()) return;
+    if (document.documentElement.classList.contains("aerial-mode")) return;
+    showScene(randomSceneFrom(scene));
+  }
 
   // A design with its own background (a colour, or its photo once it has loaded: design.js html.cd-bg) covers the
   // scenes completely, so they load no picture and do not take turns under it (Fast TV, 28 Nov 2026: a plain colour
@@ -3370,7 +3376,7 @@
   function covered() { return PAGE_PAUSED || document.hidden; }
   function active() { return !covered() && !screenOffActive; }
   function nextScene() {
-    if (designBackground()) return;
+    if (SCENE_SHUFFLE || designBackground()) return;   // home.scene_shuffle: no timed change
     if (sceneEls[scene] && (!sceneEls[scene].classList.contains("ready") || sceneEls[scene].dataset.nopics)) readyScene(scene);   // a design's background just went
     if (zone !== "settings" && active() && sceneMayChange()) {
       if (SUN_SYNC) applySunSync();
@@ -12225,7 +12231,7 @@
     // Couch TV Setup, over ADB: a design was sent from the website and waits in the account's inbox. Look now (never earlier than a
     // 429's wait says, which inboxAsk keeps), then the usual take: it goes on at once with Undo, no question.
     checkInboxNow: function () { try { ACCT_INBOX.manual = false; inboxAsk("setup"); } catch (e) {} },
-    resume: function () { var front = PAGE_PAUSED; PAGE_PAUSED = false; clock(); designVideo("away", false); toggleScreenOff(false); setIdleAmbient(false); resetSmartIdle(); okReset(); refresh(); if (!OFFLINE) refreshQuick(); refreshWeather(); startVideo(); clipWake(); sceneVideos(true); refreshMusic(); refreshCards(true); if (window.AmbientWeather) window.AmbientWeather.resume(); resetIdlePhoto(); kwArtAgain(); if (front) { updFront(); makeitSchedule(MAKEIT_CALM); } setupDesign(); if (front) inboxAsk("front"); if (front && SCENE_SHUFFLE && NIGHT && !LOOP && SCENES.length > 1 && !designBackground()) showScene(randomSceneFrom(scene)); },
+    resume: function () { var front = PAGE_PAUSED; PAGE_PAUSED = false; clock(); designVideo("away", false); toggleScreenOff(false); setIdleAmbient(false); resetSmartIdle(); okReset(); refresh(); if (!OFFLINE) refreshQuick(); refreshWeather(); startVideo(); clipWake(); sceneVideos(true); refreshMusic(); refreshCards(true); if (window.AmbientWeather) window.AmbientWeather.resume(); resetIdlePhoto(); kwArtAgain(); if (front) { updFront(); makeitSchedule(MAKEIT_CALM); } setupDesign(); if (front) inboxAsk("front"); if (front) shuffleOnResume(); },
     // an app is in front: the video background stops until the home is back
     // (and a design's video background lets go of the TV's decoder, which the app may need)
     pause: function () { if (zone === "makeit") makeitClose(); saveFocusNow(); PAGE_PAUSED = true; pauseVideo(); designVideo("away", true); inboxAway(); },
@@ -13260,9 +13266,9 @@
       var first = (Q.match(/[?&]scene=([a-z0-9]+)/) || [])[1];
       if (!first && SUN_SYNC) first = sunTargetScene();
       var firstIdx = Math.max(0, SCENES.map(function (s) { return s.own ? "own" : s.id; }).indexOf(first));
-      if (SCENE_SHUFFLE && !first && SCENES.length > 1) firstIdx = randomSceneFrom(-1);
+      if (SCENE_SHUFFLE && !first && SCENES.length > 1) firstIdx = randomSceneFrom(-1);   // -1: nothing is showing yet, so any scene may be picked
       showScene(firstIdx);
-      if (SCENES.length > 1 && !SCENE_SHUFFLE) setInterval(nextScene, SCENE_MS);
+      if (SCENES.length > 1) setInterval(nextScene, SCENE_MS);
       // the clock font must be in before the glass is measured
       if (document.fonts) document.fonts.load("300 10px Antonio").then(function () { glassShown = ""; clock(); mood(true); });
     }

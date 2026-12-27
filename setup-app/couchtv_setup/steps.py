@@ -379,7 +379,7 @@ def home_config(people=None, weather=None):
     cfg = {
         "people": [{"id": pid or f"person{i + 1}", "name": n} for i, (pid, n) in enumerate(plist)] or [{"id": "person1", "name": "Me"}],
         "home": {"hide_packages": [], "look": "night", "scenes": ["night", "golden", "water", "fog", "dawn"],
-                 "scene_seconds": 20, "dock_size": 10, "my_scenes": [], "sun_sync": False, "skip_watch_next": [],
+                 "scene_seconds": 20, "scene_shuffle": False, "dock_size": 10, "my_scenes": [], "sun_sync": False, "skip_watch_next": [],
                  "bedtime_dim": False, "watch_next_per_app": 5},
         "tvs": [{"id": "living-room", "name": "TV", "quick": ["look"], "picture_modes": []}],
         "default_tv": "living-room",
