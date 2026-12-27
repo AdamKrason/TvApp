@@ -499,6 +499,8 @@ def _home(h):
     # the focused tile's slow sway (#52): on, or off for a TV that flickers
     if isinstance(h.get("keep_photo"), bool):
         out["keep_photo"] = h["keep_photo"]
+    if isinstance(h.get("scene_shuffle"), bool):   # one random Night scene per start and per return from an app, no timed rotation
+        out["scene_shuffle"] = h["scene_shuffle"]
     if isinstance(h.get("moving_tiles"), bool):
         out["moving_tiles"] = h["moving_tiles"]
     # the Mac-style dock: the focused app and its neighbours grow in a wave, its name in a bubble

@@ -1240,6 +1240,7 @@
     if (!SCENES.length) SCENES = [SCENE_LIB[0]];
     SCENE_MS = Math.max(5, parseInt(ST.scene_seconds || HOME.scene_seconds, 10) || 20) * 1000;
     SUN_SYNC = typeof ST.sun_sync === "boolean" ? ST.sun_sync : !!HOME.sun_sync;
+    SCENE_SHUFFLE = !SUN_SYNC && HOME.scene_shuffle === true;   // one random scene per start and per return from an app, no timed rotation
     var people = CFG.people || [{ id: "person1", name: "Person 1" }, { id: "person2", name: "Person 2" }];
     // people added, renamed or removed in Home settings with no bridge to keep them
     var lst = kept("tvhome.people.list");
@@ -1745,7 +1746,7 @@
   ];
   var BUILT_IN = SCENE_LIB.slice();   // readConfig() adds your own scenes to SCENE_LIB
   var BING_SCENE = { id: "bing-daily", photo: "scene-night", own: true, dailyBing: true };
-  var SCENES = SCENE_LIB.slice(), SCENE_MS = 20000, SUN_SYNC = false;
+  var SCENES = SCENE_LIB.slice(), SCENE_MS = 20000, SUN_SYNC = false, SCENE_SHUFFLE = false;
   var scene = 0, sceneEls = [], glassShown = "", lastKeyAt = 0;
 
   // Your own scenes (home.my_scenes in config.json), made with tools/make-scene.py: the photo, glass
@@ -1924,6 +1925,12 @@
   function nextFrom(i) {
     for (var k = 1; k <= SCENES.length; k++) if (!SCENES[(i + k) % SCENES.length].lost) return (i + k) % SCENES.length;
     return i;
+  }
+  // home.scene_shuffle: a random scene that is not the one showing (and not a lost one). i when there is no other.
+  function randomSceneFrom(i) {
+    var pool = [];
+    for (var k = 0; k < SCENES.length; k++) if (k !== i && !SCENES[k].lost) pool.push(k);
+    return pool.length ? pool[Math.floor(Math.random() * pool.length)] : i;
   }
 
   // A design with its own background (a colour, or its photo once it has loaded: design.js html.cd-bg) covers the
@@ -12218,7 +12225,7 @@
     // Couch TV Setup, over ADB: a design was sent from the website and waits in the account's inbox. Look now (never earlier than a
     // 429's wait says, which inboxAsk keeps), then the usual take: it goes on at once with Undo, no question.
     checkInboxNow: function () { try { ACCT_INBOX.manual = false; inboxAsk("setup"); } catch (e) {} },
-    resume: function () { var front = PAGE_PAUSED; PAGE_PAUSED = false; clock(); designVideo("away", false); toggleScreenOff(false); setIdleAmbient(false); resetSmartIdle(); okReset(); refresh(); if (!OFFLINE) refreshQuick(); refreshWeather(); startVideo(); clipWake(); sceneVideos(true); refreshMusic(); refreshCards(true); if (window.AmbientWeather) window.AmbientWeather.resume(); resetIdlePhoto(); kwArtAgain(); if (front) { updFront(); makeitSchedule(MAKEIT_CALM); } setupDesign(); if (front) inboxAsk("front"); },
+    resume: function () { var front = PAGE_PAUSED; PAGE_PAUSED = false; clock(); designVideo("away", false); toggleScreenOff(false); setIdleAmbient(false); resetSmartIdle(); okReset(); refresh(); if (!OFFLINE) refreshQuick(); refreshWeather(); startVideo(); clipWake(); sceneVideos(true); refreshMusic(); refreshCards(true); if (window.AmbientWeather) window.AmbientWeather.resume(); resetIdlePhoto(); kwArtAgain(); if (front) { updFront(); makeitSchedule(MAKEIT_CALM); } setupDesign(); if (front) inboxAsk("front"); if (front && SCENE_SHUFFLE && NIGHT && !LOOP && SCENES.length > 1 && !designBackground()) showScene(randomSceneFrom(scene)); },
     // an app is in front: the video background stops until the home is back
     // (and a design's video background lets go of the TV's decoder, which the app may need)
     pause: function () { if (zone === "makeit") makeitClose(); saveFocusNow(); PAGE_PAUSED = true; pauseVideo(); designVideo("away", true); inboxAway(); },
@@ -13252,8 +13259,10 @@
       // photos; ?scene=<id>: one of your own scenes)
       var first = (Q.match(/[?&]scene=([a-z0-9]+)/) || [])[1];
       if (!first && SUN_SYNC) first = sunTargetScene();
-      showScene(Math.max(0, SCENES.map(function (s) { return s.own ? "own" : s.id; }).indexOf(first)));
-      if (SCENES.length > 1) setInterval(nextScene, SCENE_MS);
+      var firstIdx = Math.max(0, SCENES.map(function (s) { return s.own ? "own" : s.id; }).indexOf(first));
+      if (SCENE_SHUFFLE && !first && SCENES.length > 1) firstIdx = randomSceneFrom(-1);
+      showScene(firstIdx);
+      if (SCENES.length > 1 && !SCENE_SHUFFLE) setInterval(nextScene, SCENE_MS);
       // the clock font must be in before the glass is measured
       if (document.fonts) document.fonts.load("300 10px Antonio").then(function () { glassShown = ""; clock(); mood(true); });
     }
