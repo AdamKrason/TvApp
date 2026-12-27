@@ -1,10 +1,10 @@
 // Outlook card (home.outlook): sunrise, sunset and day length, the weather every three hours for the next
-// twelve, and the next few days, on a small dark card at the top left of the home. The numbers come from
+// few slots, and the next few days, on a small dark card at the top left of the home. The numbers come from
 // Open-Meteo (open-meteo.com, no key), for the place in the weather settings. The TV asks it directly.
 // Display only: the answer is turned into plain strings and drawn with textContent. Off unless home.outlook is set.
 (function (root) {
   var API = "https://api.open-meteo.com/v1/forecast";
-  var EVERY_MS = 30 * 60000, TICK_MS = 60000, STALE_MS = 3 * 3600000;
+  var EVERY_MS = 30 * 60000, TICK_MS = 10000, STALE_MS = 3 * 3600000;
   var DAY = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   var ICON = { 0: "\u2600\uFE0F", 1: "\uD83C\uDF24", 2: "\u26C5", 3: "\u2601\uFE0F", 45: "\uD83C\uDF2B", 48: "\uD83C\uDF2B",
     51: "\uD83C\uDF26", 53: "\uD83C\uDF26", 55: "\uD83C\uDF26", 56: "\uD83C\uDF27", 57: "\uD83C\uDF27", 61: "\uD83C\uDF27",
@@ -49,7 +49,7 @@
   var deg = function (v) { return typeof v === "number" && isFinite(v) ? Math.round(v) + "\u00B0" : ""; };
 
   // Open-Meteo's answer + the clean config -> { sun, hours, days }, or null when it holds nothing usable.
-  // `now` is the date in the place's own clock, as "2026-12-27T20:00" (the hour) and "2026-12-27" (the day).
+  // `nowHour` is the hour in the place's own clock, as "2026-12-27T20:00"; its first ten characters are the day.
   function build(data, cfg, nowHour, h12) {
     var H = data && data.hourly, D = data && data.daily;
     if (!H || !D || !Array.isArray(H.time) || !Array.isArray(D.time)) return null;
@@ -61,7 +61,7 @@
       if (rise && set && typeof len === "number" && len > 0 && len < 86400) {   // not the polar day or night, where the times are placeholders
         var prev = at(D.daylight_duration, di - 1);
         var dm = typeof prev === "number" ? Math.round((len - prev) / 60) : 0;
-        out.sun = { rise: rise, set: set, len: span(len), delta: dm ? (dm > 0 ? "+" : "\u2212") + Math.abs(dm) + " min" : "" };
+        out.sun = { rise: rise, set: set, len: span(len), delta: dm ? (dm > 0 ? "+" : "-") + Math.abs(dm) + " min" : "" };
       }
       for (var k = 1; k <= cfg.days && di + k < D.time.length; k++) {
         var d = new Date(D.time[di + k] + "T12:00:00");
@@ -145,14 +145,14 @@
   function paint() {
     if (!ok()) { if (box) box.hidden = true; return; }
     var m = null;
-    try { m = last && place ? build(last, cfg, nowHour(place.tz), h12) : null; } catch (e) { m = null; }
+    try { m = last && place ? build(last, cfg, nowHour(place.tz === "auto" && typeof last.timezone === "string" ? last.timezone : place.tz), h12) : null; } catch (e) { m = null; }
     draw(m);
   }
   // the place is read again each time, so a new town in the weather settings is picked up
   function readPlace() {
     var p = cleanPlace(placeFn && placeFn());
     var key = p ? p.lat + "," + p.lon + "," + p.tz : "";
-    if (key !== placeKey) { placeKey = key; last = null; lastAt = 0; gen++; }
+    if (key !== placeKey) { placeKey = key; last = null; lastAt = 0; askedAt = 0; gen++; if (box) box.hidden = true; }
     place = p;
   }
   function refresh() {

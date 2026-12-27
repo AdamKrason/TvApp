@@ -20,7 +20,7 @@ assert.strictEqual(O.hm("2026-12-27T09:05", false), "09:05");
 assert.strictEqual(O.hm("2026-12-27T15:12", true), "3:12 pm");
 assert.strictEqual(O.hm("junk", false), "");
 
-// two hourly days from 2026-12-26 (yesterday), a 3 hour step grid
+// three hourly days from 2026-12-26 (yesterday), a 3 hour step grid
 const time = [];
 for (const d of ["2026-12-26", "2026-12-27", "2026-12-28"]) for (let h = 0; h < 24; h++) time.push(d + "T" + (h < 10 ? "0" : "") + h + ":00");
 const data = {
