@@ -14,6 +14,13 @@ class DepartureStops(unittest.TestCase):
         self.assertEqual(out["departures"]["stops"], [
             {"id": "NSR:StopPlace:6737", "name": "Vestskrenten", "limit": 3, "lines": ["79"]}])
 
+    def test_keeps_dests_and_min_minutes(self):
+        out = config._home({"departures": {"stops": [
+            {"id": "NSR:StopPlace:5", "dests": [" Grorud T ", "", 3], "min_minutes": 5},
+            {"id": "NSR:StopPlace:6", "min_minutes": 999}]}})
+        self.assertEqual(out["departures"]["stops"], [
+            {"id": "NSR:StopPlace:5", "min_minutes": 5, "dests": ["Grorud T"]}, {"id": "NSR:StopPlace:6"}])
+
     def test_drops_bad_ids_and_values(self):
         out = config._home({"departures": {"stops": [
             {"id": "NSR:StopPlace:1; drop", "name": "x"},

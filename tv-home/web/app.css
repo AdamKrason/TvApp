@@ -2437,10 +2437,12 @@ html.idle-photo .apps {
 }
 /* A song on the music card: the card stays beside the beats while Keep watching and the dock fade, so the
    faded home still says what is playing */
-html.idle-photo.spotify-row .shelf,
-html.idle-photo.spotify-row .np.on { opacity: 1; visibility: visible; }
-html.idle-photo.spotify-row .shelf-head,
-html.idle-photo.spotify-row .shelf-clip {
+html.idle-photo .shelf,
+html.idle-photo .np.on { opacity: 1; visibility: visible; }
+/* The wide card (spotify.wide_card) slides down into the corner where the dock was, so it stays on while idle */
+html.idle-photo:not(.spotify-row) .shelf { transform: translateY(17vh); transition: transform 600ms ease, opacity 400ms ease; }
+html.idle-photo .shelf-head,
+html.idle-photo .shelf-clip {
   opacity: 0;
   visibility: hidden;
   pointer-events: none;

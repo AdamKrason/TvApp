@@ -450,7 +450,7 @@ ICON_SETS = ("builtin", "line", "solid", "duotone", "tile", "glass", "playful", 
 
 def _departure_stops(d):
     """home.departures.stops: Entur stops (NSR:StopPlace:123), at most four, each with an optional
-    name, a limit of 1 to 8 rows and a list of line numbers to keep and a list of destination names to keep. Anything else is dropped."""
+    name, a limit of 1 to 8 rows and a list of line numbers to keep and a list of destination names to keep and min_minutes (1 to 120), the soonest departure worth showing. Anything else is dropped."""
     raw = d.get("stops") if isinstance(d, dict) and isinstance(d.get("stops"), list) else []
     out = []
     for s in raw:
@@ -461,6 +461,8 @@ def _departure_stops(d):
             stop["name"] = s["name"].strip()[:40]
         if isinstance(s.get("limit"), int) and not isinstance(s["limit"], bool) and 1 <= s["limit"] <= 8:
             stop["limit"] = s["limit"]
+        if isinstance(s.get("min_minutes"), int) and not isinstance(s["min_minutes"], bool) and 1 <= s["min_minutes"] <= 120:
+            stop["min_minutes"] = s["min_minutes"]
         if isinstance(s.get("lines"), list):
             lines = [l for l in s["lines"] if isinstance(l, str) and 0 < len(l) <= 8]
             if lines:
