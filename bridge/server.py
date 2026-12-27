@@ -3356,6 +3356,8 @@ def clean_settings(s):
             out["spotify"] = o
     if isinstance(s.get("ambient_music"), bool):
         out["ambient_music"] = s["ambient_music"]
+    if isinstance(s.get("np_backdrop"), bool):
+        out["np_backdrop"] = s["np_backdrop"]
     if isinstance(s.get("sun_sync"), bool):
         out["sun_sync"] = s["sun_sync"]
     if isinstance(s.get("ambient_weather"), bool) or s.get("ambient_weather") in ("snow", "rain"):

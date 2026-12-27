@@ -630,6 +630,9 @@ def _home(h):
         out["shelf_follows_app"] = h["shelf_follows_app"]
     if isinstance(h.get("ambient_music"), bool):
         out["ambient_music"] = h["ambient_music"]
+    # the playing song's cover, blurred, behind the home (on unless false)
+    if isinstance(h.get("np_backdrop"), bool):
+        out["np_backdrop"] = h["np_backdrop"]
     if isinstance(h.get("sun_sync"), bool):
         out["sun_sync"] = h["sun_sync"]
     # the built-in scenes' slow depth zoom (off unless true)

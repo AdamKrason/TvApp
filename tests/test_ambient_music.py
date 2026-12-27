@@ -16,6 +16,18 @@ class TestAmbientMusic(unittest.TestCase):
         self.assertNotIn("ambient_music", config._home({"ambient_music": "yes"}))
         self.assertNotIn("ambient_music", config._home({}))
 
+    def test_config_np_backdrop(self):
+        """home.np_backdrop (the cover behind the home) is kept only as a boolean."""
+        self.assertIs(config._home({"np_backdrop": False}).get("np_backdrop"), False)
+        self.assertIs(config._home({"np_backdrop": True}).get("np_backdrop"), True)
+        self.assertNotIn("np_backdrop", config._home({"np_backdrop": "yes"}))
+        self.assertNotIn("np_backdrop", config._home({}))
+
+    def test_saved_setting_np_backdrop(self):
+        """The TV's saved Home settings keep np_backdrop only as a boolean."""
+        self.assertIs(server.clean_settings({"np_backdrop": False}).get("np_backdrop"), False)
+        self.assertNotIn("np_backdrop", server.clean_settings({"np_backdrop": 1}))
+
     def test_sessions_parses_duration_and_extrapolates_position(self):
         """Verify _sessions extracts position and duration and interpolates playing position."""
         raw_playing = (
