@@ -87,11 +87,35 @@ w.ctx.npBackdrop();
 ok(!w.layers[0].on && !w.layers[1].on, "the next song never shows the previous cover while it loads");
 
 for (const [name, over] of [["off", { NP_BACKDROP: false }], ["Lighter", { LIGHTER: true }], ["Loop", { LOOP: true }], ["OLED", { OLED: true }],
-  ["no cover", { music: song("") }], ["card hidden", { npVisible: () => false }], ["idle card", { music: song("a.jpg", "idle") }]]) {
+  ["no cover", { music: song("") }], ["card hidden", { npVisible: () => false }], ["idle card", { music: song("a.jpg", "idle") }], ["stopped song", { music: song("a.jpg", "stopped") }]]) {
   const x = world(Object.assign({ music: song("a.jpg") }, over));
   x.ctx.npBackdrop();
   ok(x.loads.length === 0 && !x.classes.has("np-backdrop"), name + ": no backdrop");
 }
+
+// a stopped song drops the cover at once, with no 90 second hold
+w = world({ music: song("a.jpg") });
+w.ctx.npBackdrop(); w.loaded(0);
+w.ctx.music = song("a.jpg", "stopped"); w.ctx.npBackdrop();
+ok(!w.classes.has("np-backdrop") && w.timers.length === 0, "stopped: the scene photos come back at once");
+
+// the music going away while a cover still loads drops that load, so the same song can show it later
+w = world({ music: song("a.jpg") });
+w.ctx.npBackdrop();
+w.ctx.music = null; w.ctx.npBackdrop();
+w.loaded(0);
+ok(!w.classes.has("np-backdrop") && !w.layers[0].on && !w.layers[1].on, "a load that finishes after the music left shows nothing");
+w.ctx.music = song("a.jpg"); w.ctx.npBackdrop();
+ok(w.loads.length === 2, "the same cover is asked for again when the song comes back");
+w.loaded(1);
+ok(w.classes.has("np-backdrop"), "and then it shows");
+
+// the Liquid clock stays clear glass over the cover, the Turkish words, the docs
+const NBL = "html\\.np-backdrop\\.clock-liquid:not\\(\\.has-video\\):not\\(\\.aerial-mode\\)";
+ok(new RegExp(NBL + " \\.scene \\.gclock \\.fill \\{ color: rgba\\(255, 255, 255, 0\\.2\\); \\}").test(css), "Liquid clock: a clear fill over the cover");
+ok(new RegExp(NBL + " \\.scene \\.gclock \\.edge \\{ -webkit-text-stroke-color").test(css), "Liquid clock: the edge as over a video");
+ok(sb.window.I18N.strings.tr.np_backdrop === "Arka plan olarak kapak", "the Turkish words");
+ok(/a stopped one drops it at once/.test(fs.readFileSync(path.join(__dirname, "../docs/CONFIG.md"), "utf8")), "the docs say a stopped song drops it at once");
 
 w = world({ music: song("bad.jpg") });
 w.ctx.npBackdrop(); w.loads[0].onerror();
