@@ -1181,6 +1181,8 @@
     // the row follows the app the remote is on: Home settings win over home.shelf_follows_app; off unless switched on
     SHELF_FOLLOW = typeof ST.shelf_follows_app === "boolean" ? ST.shelf_follows_app : HOME.shelf_follows_app === true;
     if (!SHELF_FOLLOW) followPkg = null;
+    // the song's cover behind the home: Home settings win over home.np_backdrop; on unless switched off
+    NP_BACKDROP = typeof ST.np_backdrop === "boolean" ? ST.np_backdrop : HOME.np_backdrop !== false;
     // the full screen music view is off until it is switched on in Home settings or home.ambient_music
     AMBIENT_MUSIC = typeof ST.ambient_music === "boolean" ? ST.ambient_music : HOME.ambient_music === true;
     // Home settings win over home.keep_watching_style; "card" (the wide glass cards) unless "poster"
@@ -3745,6 +3747,38 @@
     }
     footballRender();
   }
+  // The Now playing backdrop (home.np_backdrop): the playing song's cover, blurred and dimmed, behind the home in place of
+  // the scene photo. Only the album cover is known (music.art); no artist picture reaches the home. A paused song keeps it
+  // for NP_BD_HOLD_MS, then the scenes come back; the next song that plays brings it back.
+  var NP_BACKDROP = true, NP_BD_HOLD_MS = 90000, npBdTimer = null, npBdIdle = false, npBdUrl = "", npBdShown = "", npBdBad = "", npBdFront = 0;
+  function npBackdrop() {
+    var wrap = $("np-backdrop");
+    if (!wrap) return;
+    var art = "";
+    if (NP_BACKDROP && !LIGHTER && !LOOP && !OLED && music && music.art && music.state !== "idle" && npVisible()) art = music.art;
+    if (art && music.state === "playing") { clearTimeout(npBdTimer); npBdTimer = null; npBdIdle = false; }
+    else if (art && !npBdIdle) {
+      if (!npBdTimer) npBdTimer = setTimeout(function () { npBdTimer = null; npBdIdle = true; npBackdrop(); }, NP_BD_HOLD_MS);
+    } else if (!art) { clearTimeout(npBdTimer); npBdTimer = null; npBdIdle = false; npBdBad = ""; }   // no cover: a failed one may be tried again
+    if (npBdIdle || art === npBdBad) art = "";
+    if (art && art !== npBdUrl) {
+      npBdUrl = art;
+      var img = new Image();
+      img.onload = function () {
+        if (npBdUrl !== art) return;
+        var back = wrap.children[1 - npBdFront], front = wrap.children[npBdFront];
+        back.style.backgroundImage = cssUrl(art);
+        back.classList.add("on");
+        front.classList.remove("on");
+        npBdFront = 1 - npBdFront;
+        npBdShown = art;
+        npBackdrop();
+      };
+      img.onerror = function () { if (npBdUrl !== art) return; npBdUrl = ""; npBdShown = ""; npBdBad = art; npBackdrop(); };
+      img.src = art;
+    }
+    document.documentElement.classList.toggle("np-backdrop", !!art && npBdShown === art);
+  }
   var AMBIENT_MUSIC = false, ambientOpen = false, ambientDismissed = false, ambI = 1;
   var lastTrackKey = "", paletteCache = {}, curProgress = 0, curDuration = 0;
 
@@ -4075,6 +4109,7 @@
 
   function renderNp() {
     var el = $("np"), on = npVisible();
+    npBackdrop();
     el.classList.toggle("on", on);
     spotifyRow();
     if (LOOP) $("shelf-section").classList.toggle("empty", !rowHasCards() && !CARDS.length);
@@ -8953,7 +8988,7 @@
   var SECS_STEPS = [10, 15, 20, 30, 45, 60, 120];
   function setLighter(on) {
     LIGHTER = on; ST.lighter = LIGHTER; saveSettings();
-    document.documentElement.classList.toggle("lighter", LIGHTER); if (LOOP) loopLighter(); ambientSync(); movingTiles(); renderShelf(); paintFocus();
+    document.documentElement.classList.toggle("lighter", LIGHTER); if (LOOP) loopLighter(); npBackdrop(); ambientSync(); movingTiles(); renderShelf(); paintFocus();
   }
   // a Look row Lighter home holds off (g23, a MiTV 5X: the switch did nothing and said nothing): it says
   // "Off while Lighter home is on", and OK asks "Turn off Lighter home?"; a second OK turns Lighter home off
@@ -9389,6 +9424,9 @@
     } });
     rows.push({ kind: "toggle", key: "ambient-music", label: t("ambient_music"), value: AMBIENT_MUSIC ? t("on") : t("off"), act: function () {
       AMBIENT_MUSIC = !AMBIENT_MUSIC; ST.ambient_music = AMBIENT_MUSIC; saveSettings(); renderAmbientMusic();
+    } });
+    rows.push({ kind: "toggle", key: "np-backdrop", label: t("np_backdrop"), value: NP_BACKDROP ? t("on") : t("off"), act: function () {
+      NP_BACKDROP = !NP_BACKDROP; ST.np_backdrop = NP_BACKDROP; saveSettings(); npBackdrop();
     } });
     rows = rows.concat(npLookRows());
     rows.push(info("np-note", t(OFFLINE ? "np_note_offline" : "np_note")));

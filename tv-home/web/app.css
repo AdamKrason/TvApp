@@ -1066,6 +1066,29 @@ html.kw-poster.theme-night .shelf .show .caption span { margin-left: 0.75rem; fo
   .sh-b, .sh-scene, .sh-room, .sh-rooms, .sh-dial .arc, .sh-cam { transition: none; }
 }
 
+/* ================= the Now playing backdrop (home.np_backdrop; app.js npBackdrop) =================
+   While a song plays the cover fills the screen, blurred and dimmed, under the Night scenes' glass clocks
+   and the whole home. html.np-backdrop fades it in and the scene photos out; two layers crossfade between songs. */
+.np-backdrop {
+  position: fixed; top: 0; right: 0; bottom: 0; left: 0; overflow: hidden; background: #000; pointer-events: none;
+  opacity: 0; visibility: hidden; transition: opacity 1200ms ease-in-out, visibility 0s linear 1200ms;
+}
+html.np-backdrop .np-backdrop { opacity: 1; visibility: visible; transition: opacity 1200ms ease-in-out; }
+.npbd {
+  position: absolute; top: -8%; right: -8%; bottom: -8%; left: -8%; background-size: cover; background-position: center;
+  filter: blur(2.5rem) brightness(0.5) saturate(1.15); opacity: 0; transition: opacity 1200ms ease-in-out;
+}
+.npbd.on { opacity: 1; }
+/* a darker top, so the clock and the date stay readable over a bright cover */
+.np-backdrop::after {
+  content: ""; position: absolute; top: 0; right: 0; bottom: 0; left: 0;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.4) 0%, rgba(0, 0, 0, 0) 45%);
+}
+html.np-backdrop .scene .sbg, html.np-backdrop .scene .fg { opacity: 0; transition: opacity 1200ms ease-in-out; }
+html.np-backdrop .scene .svid { opacity: 0; }   /* a scene's own clip steps aside too */
+/* the video background and the aerial clips (and their screensaver clock) keep the screen: no cover over them */
+html.has-video .np-backdrop, html.aerial-mode .np-backdrop { display: none; }
+
 /* ================= the video background (Home settings, Look; home.video_url) =================
    app.js adds html.has-video once the clip really plays. It sits over the Classic photo and under
    the Night scenes, whose photos and cut-outs step aside so their glass clocks float over the video. */
@@ -1078,9 +1101,9 @@ html.kw-poster.theme-night .shelf .show .caption span { margin-left: 0.75rem; fo
 .has-video .scene .sbg, .has-video .scene .fg { display: none; }
 /* the clock's fill was the scene's own photo: over a video it is frosted white with a soft shadow,
    so it reads from the couch over a bright sky and a dark night alike */
-.has-video .scene .gclock { filter: drop-shadow(0 0.25rem 1.5rem rgba(0, 0, 0, 0.42)) drop-shadow(0 0 0.1875rem rgba(0, 0, 0, 0.3)); }
-.has-video .gclock .fill { background-image: none !important; color: rgba(255, 255, 255, 0.72); filter: none; opacity: 1; }
-.has-video .s-fog .gclock .fill { color: rgba(255, 255, 255, 0.68); filter: none; opacity: 1; }
+.has-video .scene .gclock, html.np-backdrop .scene .gclock { filter: drop-shadow(0 0.25rem 1.5rem rgba(0, 0, 0, 0.42)) drop-shadow(0 0 0.1875rem rgba(0, 0, 0, 0.3)); }
+.has-video .gclock .fill, html.np-backdrop .gclock .fill { background-image: none !important; color: rgba(255, 255, 255, 0.72); filter: none; opacity: 1; }
+.has-video .s-fog .gclock .fill, html.np-backdrop .s-fog .gclock .fill { color: rgba(255, 255, 255, 0.68); filter: none; opacity: 1; }
 
 /* ================= Glass panels (Home settings, Look, Glass; home.glass) =================
    html.glass: clear, softly blurred panels with a light edge and a highlight along the top, so the
