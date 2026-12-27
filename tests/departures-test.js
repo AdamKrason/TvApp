@@ -41,4 +41,12 @@ g = D.build(data, D.cleanStops({ stops: [{ id: "NSR:StopPlace:6737", dests: ["No
 assert.deepStrictEqual(g[0].rows, []);
 g = D.build(data, D.cleanStops({ stops: [{ id: "NSR:StopPlace:6737", min_minutes: 5, limit: 2 }] }), now);
 assert.deepStrictEqual(g[0].rows.map((r) => r.when), ["8 min", "20 min"]);   // the 3 minute one is too soon, the cancelled one is gone
+const T = D.cleanTrip({ trip: { from: { lat: 59.8, lon: 10.7, name: "A" }, to: { lat: 59.9, lon: 10.6, name: " B " } } });
+assert.strictEqual(T.to.name, "B");
+assert.strictEqual(D.cleanTrip({ trip: { from: { lat: 99, lon: 10 }, to: { lat: 1, lon: 1 } } }), null);
+assert.ok(JSON.parse(D.query([], T)).query.includes("t0: trip(from:{coordinates:{latitude:59.8,longitude:10.7}}"));
+const tp = { t0: { tripPatterns: [{ expectedStartTime: at(10), expectedEndTime: at(52), duration: 2520 }] } };
+const bt = D.buildTrip(tp, T, now, false);
+assert.ok(bt.mins === 42 && bt.label === "B" && /^\d\d:\d\d$/.test(bt.start));
+assert.strictEqual(D.buildTrip({}, T, now, false), null);
 console.log("departures ok");

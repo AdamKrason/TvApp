@@ -21,6 +21,14 @@ class DepartureStops(unittest.TestCase):
         self.assertEqual(out["departures"]["stops"], [
             {"id": "NSR:StopPlace:5", "min_minutes": 5, "dests": ["Grorud T"]}, {"id": "NSR:StopPlace:6"}])
 
+    def test_keeps_a_trip(self):
+        pt = lambda lat, lon: {"lat": lat, "lon": lon, "name": " X "}
+        out = config._home({"departures": {"trip": {"from": pt(59.8, 10.7), "to": pt(59.9, 10.6)}}})
+        self.assertEqual(out["departures"]["trip"]["to"], {"lat": 59.9, "lon": 10.6, "name": "X"})
+        self.assertEqual(out["departures"]["stops"], [])
+        bad = config._home({"departures": {"trip": {"from": pt(99, 10.7), "to": pt(59.9, 10.6)}}})
+        self.assertNotIn("departures", bad)
+
     def test_drops_bad_ids_and_values(self):
         out = config._home({"departures": {"stops": [
             {"id": "NSR:StopPlace:1; drop", "name": "x"},

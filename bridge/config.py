@@ -448,6 +448,25 @@ def loop_version(folder, variants):
 ICON_SETS = ("builtin", "line", "solid", "duotone", "tile", "glass", "playful", "mac")   # builtin and mac are drawn by app.js
 
 
+def _departure_trip(d):
+    """home.departures.trip: one journey, from and to a point ({"lat", "lon", "name"}), shown as a line at the
+    bottom of the card. Anything that is not two usable points is dropped."""
+    t = d.get("trip") if isinstance(d, dict) and isinstance(d.get("trip"), dict) else {}
+    out = {}
+    for end in ("from", "to"):
+        p = t.get(end)
+        if not isinstance(p, dict):
+            return None
+        lat, lon = p.get("lat"), p.get("lon")
+        if not all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in (lat, lon)):
+            return None
+        if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+            return None
+        name = p.get("name") if isinstance(p.get("name"), str) else ""
+        out[end] = {"lat": float(lat), "lon": float(lon), "name": name.strip()[:40]}
+    return out
+
+
 def _departure_stops(d):
     """home.departures.stops: Entur stops (NSR:StopPlace:123), at most four, each with an optional
     name, a limit of 1 to 8 rows and a list of line numbers to keep and a list of destination names to keep and min_minutes (1 to 120), the soonest departure worth showing. Anything else is dropped."""
@@ -529,8 +548,11 @@ def _home(h):
     if isinstance(h.get("keep_photo"), bool):
         out["keep_photo"] = h["keep_photo"]
     stops = _departure_stops(h.get("departures"))
-    if stops:   # the next buses and trains from Entur at these stops, small in the top right corner
+    trip = _departure_trip(h.get("departures"))
+    if stops or trip:   # the next buses and trains from Entur at these stops, and one journey, small in the top right corner
         out["departures"] = {"stops": stops}
+        if trip:
+            out["departures"]["trip"] = trip
     if isinstance(h.get("scene_shuffle"), bool):   # one random Night scene per start and per return from an app, no timed rotation
         out["scene_shuffle"] = h["scene_shuffle"]
     if isinstance(h.get("moving_tiles"), bool):

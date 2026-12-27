@@ -2440,7 +2440,7 @@ html.idle-photo .apps {
 html.idle-photo .shelf,
 html.idle-photo .np.on { opacity: 1; visibility: visible; }
 /* The wide card (spotify.wide_card) slides down into the corner where the dock was, so it stays on while idle */
-html.idle-photo:not(.spotify-row) .shelf { transform: translateY(17vh); transition: transform 600ms ease, opacity 400ms ease; }
+html.idle-photo.theme-night:not(.spotify-row) .shelf { top: calc(19.25rem + 17vh); transition: top 600ms ease, opacity 400ms ease; }
 html.idle-photo .shelf-head,
 html.idle-photo .shelf-clip {
   opacity: 0;

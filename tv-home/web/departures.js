@@ -28,14 +28,32 @@
     return out;
   }
 
+  // home.departures.trip -> { from: {lat, lon, name}, to: {...} } or null
+  function cleanTrip(cfg) {
+    var t = cfg && cfg.trip;
+    if (!t || typeof t !== "object") return null;
+    var out = {};
+    var ends = ["from", "to"];
+    for (var i = 0; i < 2; i++) {
+      var p = t[ends[i]];
+      if (!p || typeof p.lat !== "number" || typeof p.lon !== "number" || !(Math.abs(p.lat) <= 90) || !(Math.abs(p.lon) <= 180)) return null;
+      out[ends[i]] = { lat: p.lat, lon: p.lon, name: typeof p.name === "string" ? p.name.trim().slice(0, 40) : "" };
+    }
+    return out;
+  }
+
   // One request for every stop, each under its own alias (s0, s1, ...).
-  function query(stops) {
+  function query(stops, trip) {
     var parts = stops.map(function (s, i) {
       var n = s.lines.length || s.dests.length || s.minMin ? 100 : Math.min(40, s.limit * 6);   // room to drop the lines that are filtered out
       return "s" + i + ': stopPlace(id:"' + s.id + '"){ name estimatedCalls(numberOfDepartures:' + n + ', timeRange:7200){ ' +
         "expectedDepartureTime realtime cancellation destinationDisplay{frontText} " +
         "serviceJourney{ journeyPattern{ line{ publicCode transportMode } } } } }";
     });
+    if (trip) {
+      var pt = function (p) { return "{coordinates:{latitude:" + p.lat + ",longitude:" + p.lon + "}}"; };   // numbers only, checked above
+      parts.push("t0: trip(from:" + pt(trip.from) + ", to:" + pt(trip.to) + ", numTripPatterns:1){ tripPatterns{ expectedStartTime expectedEndTime duration } }");
+    }
     return JSON.stringify({ query: "{ " + parts.join(" ") + " }" });
   }
 
@@ -79,13 +97,26 @@
     return out;
   }
 
-  var api = { cleanStops: cleanStops, query: query, when: when, build: build, API: API, CLIENT: CLIENT };
+  // The journey: { label, mins, start, end } for the next trip, or null. Times come out as clock strings.
+  function buildTrip(data, trip, now, h12) {
+    var p = data && data.t0 && Array.isArray(data.t0.tripPatterns) ? data.t0.tripPatterns[0] : null;
+    if (!trip || !p || typeof p.duration !== "number" || !(p.duration > 0)) return null;
+    var s = Date.parse(p.expectedStartTime), e = Date.parse(p.expectedEndTime);
+    if (!isFinite(s) || !isFinite(e) || s < now - 60000) return null;
+    var hm = function (t) {
+      var d = new Date(t), h = d.getHours(), mi = (d.getMinutes() < 10 ? "0" : "") + d.getMinutes();
+      return h12 ? ((h % 12) || 12) + ":" + mi + (h < 12 ? "am" : "pm") : (h < 10 ? "0" : "") + h + ":" + mi;
+    };
+    return { label: trip.to.name || "", mins: Math.round(p.duration / 60), start: hm(s), end: hm(e) };
+  }
+
+  var api = { cleanTrip: cleanTrip, buildTrip: buildTrip, cleanStops: cleanStops, query: query, when: when, build: build, API: API, CLIENT: CLIENT };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   root.Departures = api;
   if (typeof document === "undefined") return;
 
   // ---- on the TV ----
-  var box = null, timer = null, stops = [], last = null, lastAt = 0, h12 = false, gen = 0, shown = null;
+  var box = null, timer = null, stops = [], trip = null, last = null, lastAt = 0, h12 = false, gen = 0, shown = null;
   // draw and ask only while the home is in front and the look shows the card (opts.shown, from app.js)
   function ok() { return !document.hidden && (!shown || shown()); }
   var STALE_MS = 5 * 60000;   // no answer for this long: hide the card rather than show old minutes
@@ -101,10 +132,12 @@
       "#departures .dp-h:first-child{margin-top:0}" +
       "#departures .dp-r{display:flex;gap:.7vw;white-space:nowrap}#departures .dp-l{min-width:2.4vw;font-weight:700}" +
       "#departures .dp-d{flex:1;overflow:hidden;text-overflow:ellipsis}#departures .dp-w{min-width:4.2vw;text-align:right}" +
-      "#departures .dp-live{color:#9be8a6}";
+      "#departures .dp-live{color:#9be8a6}" +
+      "#departures .dp-t{margin-top:.9vh;padding-top:.7vh;border-top:1px solid rgba(255,255,255,.25);display:flex;gap:.7vw;white-space:nowrap}" +
+      "#departures .dp-t b{font-weight:700}#departures .dp-t span:first-child{flex:1;overflow:hidden;text-overflow:ellipsis}";
     document.head.appendChild(st);
   }
-  function draw(groups) {
+  function draw(groups, tr) {
     if (!box) {
       box = document.createElement("div");
       box.id = "departures";
@@ -125,19 +158,28 @@
         row.appendChild(l); row.appendChild(d); row.appendChild(w); box.appendChild(row);
       });
     });
+    if (tr) {   // the journey: where to, how long, and when it leaves and arrives
+      any = true;
+      var t = document.createElement("div"); t.className = "dp-t";
+      var a = document.createElement("span"); a.textContent = "→ " + tr.label;
+      var b = document.createElement("b"); b.textContent = tr.mins + " min";
+      var c = document.createElement("span"); c.textContent = tr.start + "–" + tr.end;
+      t.appendChild(a); t.appendChild(b); t.appendChild(c); box.appendChild(t);
+    }
     box.hidden = !any;
   }
+  function paint() { draw(build(last, stops, Date.now(), h12), buildTrip(last, trip, Date.now(), h12)); }
   function refresh() {
-    if (!stops.length || !ok() || !root.fetch) return;
+    if ((!stops.length && !trip) || !ok() || !root.fetch) return;
     var mine = gen;
     root.fetch(API, { method: "POST", credentials: "omit", cache: "no-store",
-      headers: { "Content-Type": "application/json", "ET-Client-Name": CLIENT }, body: query(stops) })
+      headers: { "Content-Type": "application/json", "ET-Client-Name": CLIENT }, body: query(stops, trip) })
       .then(function (r) { return r.ok ? r.text() : null; })
       .then(function (s) {
         var j = null;
         try { j = s == null || s.length > 524288 ? null : JSON.parse(s); } catch (e) { j = null; }
         if (mine !== gen) return;   // the stops changed while this was on its way
-        if (j && j.data) { last = j.data; lastAt = Date.now(); draw(build(last, stops, Date.now(), h12)); }   // nothing usable: keep what is showing for now
+        if (j && j.data) { last = j.data; lastAt = Date.now(); paint(); }   // nothing usable: keep what is showing for now
       }, function () {});
   }
   // The minutes tick down between asks, from the last answer.
@@ -145,15 +187,15 @@
     if (!last || !box) return;
     if (!ok()) { box.hidden = true; return; }
     if (Date.now() - lastAt > STALE_MS) { last = null; box.hidden = true; return; }
-    draw(build(last, stops, Date.now(), h12));
+    paint();
   }
 
   api.start = function (cfg, opts) {
     clearInterval(timer); timer = null;
     gen++; last = null; h12 = !!(opts && opts.clock24 === false);
     shown = opts && typeof opts.shown === "function" ? opts.shown : null;
-    stops = cleanStops(cfg);
-    if (!stops.length) { if (box) box.hidden = true; return; }
+    stops = cleanStops(cfg); trip = cleanTrip(cfg);
+    if (!stops.length && !trip) { if (box) box.hidden = true; return; }
     css();
     refresh();
     var n = 0, per = EVERY_S / TICK_S;
